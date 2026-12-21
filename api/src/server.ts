@@ -1,6 +1,7 @@
 import { createApp } from './app';
 import { env } from './config/env';
 import { logger } from './config/logger';
+import { prisma } from './lib/prisma';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -23,7 +24,9 @@ function shutdown(signal: NodeJS.Signals): void {
   }, SHUTDOWN_TIMEOUT_MS).unref();
 
   // Stops accepting connections; the callback runs once in-flight requests finish.
-  server.close(() => {
+  // The database closes last because those requests may still need it.
+  server.close(async () => {
+    await prisma.$disconnect();
     logger.info('server closed');
     process.exit(0);
   });

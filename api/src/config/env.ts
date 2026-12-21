@@ -7,6 +7,8 @@ const envSchema = z.object({
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  // Signs access tokens. HS256 needs a key of at least 32 bytes.
+  JWT_SECRET: z.string().min(32),
   // Browsers send an origin with no trailing slash or path, and CORS compares
   // exact strings, so normalise whatever was configured.
   WEB_ORIGIN: z.url({ protocol: /^https?$/ }).transform((url) => new URL(url).origin),

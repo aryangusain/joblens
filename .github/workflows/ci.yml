@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# CI only needs to read the code, so don't give its token write access.
+permissions:
+  contents: read
+
+jobs:
+  # The main branch ruleset requires this check by name; renaming it blocks merges.
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v6
+
+      # TODO: remove every `if` below once api/package.json exists,
+      # otherwise a missing file would skip the checks and still pass.
+      - uses: actions/setup-node@v6
+        if: hashFiles('api/package.json') != ''
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - name: Install dependencies
+        if: hashFiles('api/package.json') != ''
+        run: npm ci
+
+      - name: Type-check
+        if: hashFiles('api/package.json') != ''
+        run: npm run typecheck
+
+      - name: Lint
+        if: hashFiles('api/package.json') != ''
+        run: npm run lint
+
+      - name: Test
+        if: hashFiles('api/package.json') != ''
+        run: npm test

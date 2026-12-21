@@ -20,27 +20,20 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      # TODO: remove every `if` below once api/package.json exists,
-      # otherwise a missing file would skip the checks and still pass.
       - uses: actions/setup-node@v6
-        if: hashFiles('api/package.json') != ''
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: api/package-lock.json
 
       - name: Install dependencies
-        if: hashFiles('api/package.json') != ''
         run: npm ci
 
       - name: Type-check
-        if: hashFiles('api/package.json') != ''
         run: npm run typecheck
 
       - name: Lint
-        if: hashFiles('api/package.json') != ''
         run: npm run lint
 
       - name: Test
-        if: hashFiles('api/package.json') != ''
         run: npm test

@@ -6,6 +6,7 @@ const envSchema = z.object({
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   // Browsers send an origin with no trailing slash or path, and CORS compares
   // exact strings, so normalise whatever was configured.
   WEB_ORIGIN: z.url({ protocol: /^https?$/ }).transform((url) => new URL(url).origin),

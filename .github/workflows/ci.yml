@@ -14,6 +14,22 @@ jobs:
   api:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Same credentials as docker-compose.yml, so the tests' database URL works here too.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: joblens
+          POSTGRES_PASSWORD: joblens
+          POSTGRES_DB: joblens
+        ports:
+          - 5432:5432
+        # Wait until Postgres accepts connections before running any step.
+        options: >-
+          --health-cmd "pg_isready -U joblens -d joblens"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     defaults:
       run:
         working-directory: api

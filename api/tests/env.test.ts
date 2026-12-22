@@ -4,7 +4,9 @@ const WEB_ORIGIN = 'http://localhost:5173';
 const DATABASE_URL = 'postgresql://user:pass@localhost:5432/db';
 const REDIS_URL = 'redis://localhost:6379/0';
 const JWT_SECRET = 'x'.repeat(32);
-const required = { WEB_ORIGIN, DATABASE_URL, REDIS_URL, JWT_SECRET };
+const RESEND_API_KEY = 're_123';
+const EMAIL_FROM = 'JobLens <reminders@example.com>';
+const required = { WEB_ORIGIN, DATABASE_URL, REDIS_URL, JWT_SECRET, RESEND_API_KEY, EMAIL_FROM };
 
 describe('parseEnv', () => {
   it('parses valid config and converts numbers', () => {
@@ -58,6 +60,10 @@ describe('parseEnv', () => {
     ['TRUST_PROXY', { ...required, TRUST_PROXY: 'yes' }],
     ['JWT_SECRET', { ...required, JWT_SECRET: undefined }],
     ['JWT_SECRET', { ...required, JWT_SECRET: 'too-short' }],
+    ['RESEND_API_KEY', { ...required, RESEND_API_KEY: undefined }],
+    ['RESEND_API_KEY', { ...required, RESEND_API_KEY: '' }],
+    ['EMAIL_FROM', { ...required, EMAIL_FROM: undefined }],
+    ['EMAIL_FROM', { ...required, EMAIL_FROM: '   ' }],
   ])('names %s when it is invalid: %j', (name, source) => {
     expect(() => parseEnv(source)).toThrow(name);
   });

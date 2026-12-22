@@ -1,8 +1,11 @@
 generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
   // The API compiles to CommonJS; Prisma's docs default to ES modules.
-  moduleFormat = "cjs"
+  moduleFormat    = "cjs"
+  // Prisma only writes an index's WHERE clause (needed for the reminders
+  // index) with this preview feature turned on.
+  previewFeatures = ["partialIndexes"]
 }
 
 // The connection URL lives in prisma.config.ts.
@@ -68,6 +71,7 @@ model Application {
 
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   statusEvents StatusEvent[]
+  reminders    Reminder[]
 
   // Serves "my applications with this status, newest first" (step 5).
   @@index([userId, status, appliedAt(sort: Desc)])
@@ -93,4 +97,28 @@ model StatusEvent {
 
   @@index([applicationId, createdAt])
   @@map("status_events")
+}
+
+// No userId: ownership is checked through the parent application, as for
+// status events.
+model Reminder {
+  id            String    @id @default(uuid()) @db.Uuid
+  applicationId String    @map("application_id") @db.Uuid
+  remindAt      DateTime  @map("remind_at") @db.Timestamptz(3)
+  note          String?
+  // Set by the worker once the email is sent.
+  sentAt        DateTime? @map("sent_at") @db.Timestamptz(3)
+  // Set when every send attempt failed, so the scanner stops picking it up.
+  failedAt      DateTime? @map("failed_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  // Serves the worker's "which reminders are due?" scan. Sent reminders pile up
+  // over time; leaving them out keeps the index small.
+  @@index([remindAt], where: raw("sent_at IS NULL"))
+  // Serves listing one application's reminders in order.
+  @@index([applicationId, remindAt])
+  @@map("reminders")
 }

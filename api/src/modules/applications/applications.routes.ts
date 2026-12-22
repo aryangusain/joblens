@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { userRateLimit } from '../../middleware/rateLimit';
 import { requireAuth } from '../../middleware/requireAuth';
 import { validate } from '../../middleware/validate';
+import { remindersRouter } from '../reminders/reminders.routes';
 import * as applicationsController from './applications.controller';
 import {
   applicationIdParamsSchema,
@@ -42,3 +43,4 @@ applicationsRouter.delete(
   validate({ params: applicationIdParamsSchema }),
   applicationsController.remove,
 );
+applicationsRouter.use('/:id/reminders', remindersRouter);

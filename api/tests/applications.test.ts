@@ -280,3 +280,155 @@ describe('DELETE /applications/:id', () => {
     expect(await prisma.application.count({ where: { id } })).toBe(1);
   });
 });
+
+describe('GET /applications', () => {
+  type ListedApplication = { id: string; company: string; role: string; status: string };
+
+  function list(token: string, query: Record<string, string | number> = {}) {
+    return request(app).get(BASE).query(query).set(auth(token));
+  }
+
+  function companies(res: request.Response): string[] {
+    return res.body.data.applications.map((application: ListedApplication) => application.company);
+  }
+
+  // appliedAt is given explicitly so the expected order doesn't depend on timing.
+  function appliedOn(day: number): string {
+    return `2026-12-${String(day).padStart(2, '0')}T09:00:00.000Z`;
+  }
+
+  it("returns only the caller's applications, newest first, without history", async () => {
+    await createApplication(ownerToken, { company: 'Older', role: 'Dev', appliedAt: appliedOn(1) });
+    await createApplication(ownerToken, { company: 'Newer', role: 'Dev', appliedAt: appliedOn(2) });
+    await createApplication(otherToken, { company: 'Not mine', role: 'Dev' });
+
+    const res = await list(ownerToken);
+
+    expect(res.status).toBe(200);
+    expect(companies(res)).toEqual(['Newer', 'Older']);
+    expect(res.body.meta).toEqual({ nextCursor: null });
+    expect(res.body.data.applications[0]).not.toHaveProperty('statusEvents');
+    expect(res.body.data.applications[0]).not.toHaveProperty('userId');
+  });
+
+  it('returns an empty page when there are no applications', async () => {
+    const res = await list(ownerToken);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ data: { applications: [] }, meta: { nextCursor: null } });
+  });
+
+  it('pages through every application once, with no duplicates or gaps', async () => {
+    for (let day = 1; day <= 5; day++) {
+      await createApplication(ownerToken, { company: `Day ${day}`, role: 'Dev', appliedAt: appliedOn(day) });
+    }
+
+    const first = await list(ownerToken, { limit: 2 });
+    const second = await list(ownerToken, { limit: 2, cursor: first.body.meta.nextCursor });
+    const third = await list(ownerToken, { limit: 2, cursor: second.body.meta.nextCursor });
+
+    expect(companies(first)).toEqual(['Day 5', 'Day 4']);
+    expect(companies(second)).toEqual(['Day 3', 'Day 2']);
+    expect(companies(third)).toEqual(['Day 1']);
+    expect(third.body.meta.nextCursor).toBeNull();
+  });
+
+  it('orders applications with the same appliedAt by id, across pages', async () => {
+    const sameTime = { role: 'Dev', appliedAt: appliedOn(1) };
+    const created = [];
+    for (const company of ['A', 'B', 'C']) {
+      created.push(await createApplication(ownerToken, { ...sameTime, company }));
+    }
+    const expectedIds = created.map((application) => application.id).sort().reverse();
+
+    const first = await list(ownerToken, { limit: 2 });
+    const second = await list(ownerToken, { limit: 2, cursor: first.body.meta.nextCursor });
+
+    const ids = [...first.body.data.applications, ...second.body.data.applications].map(
+      (application: ListedApplication) => application.id,
+    );
+    expect(ids).toEqual(expectedIds);
+  });
+
+  it('defaults to 20 per page', async () => {
+    for (let index = 0; index < 21; index++) {
+      await createApplication(ownerToken, { company: `Co ${index}`, role: 'Dev' });
+    }
+
+    const res = await list(ownerToken);
+
+    expect(res.body.data.applications).toHaveLength(20);
+    expect(res.body.meta.nextCursor).toEqual(expect.any(String));
+  });
+
+  it('filters by status', async () => {
+    await createApplication(ownerToken, { company: 'Applied Co', role: 'Dev' });
+    await createApplication(ownerToken, { company: 'Offer Co', role: 'Dev', status: 'OFFER' });
+
+    const res = await list(ownerToken, { status: 'OFFER' });
+
+    expect(companies(res)).toEqual(['Offer Co']);
+  });
+
+  it('searches company and role, ignoring case', async () => {
+    await createApplication(ownerToken, { company: 'Acme Corp', role: 'Dev', appliedAt: appliedOn(1) });
+    await createApplication(ownerToken, { company: 'Globex', role: 'ACME Liaison', appliedAt: appliedOn(2) });
+    await createApplication(ownerToken, { company: 'Initech', role: 'Dev', appliedAt: appliedOn(3) });
+
+    const res = await list(ownerToken, { q: 'acme' });
+
+    expect(companies(res)).toEqual(['Globex', 'Acme Corp']);
+  });
+
+  it('combines search with the status filter', async () => {
+    await createApplication(ownerToken, { company: 'Acme', role: 'Dev' });
+    await createApplication(ownerToken, { company: 'Acme', role: 'SRE', status: 'OA' });
+    await createApplication(ownerToken, { company: 'Globex', role: 'Dev', status: 'OA' });
+
+    const res = await list(ownerToken, { q: 'acme', status: 'OA' });
+
+    expect(res.body.data.applications).toEqual([
+      expect.objectContaining({ company: 'Acme', role: 'SRE', status: 'OA' }),
+    ]);
+  });
+
+  it('treats %, _ and \\ in the search as plain characters', async () => {
+    await createApplication(ownerToken, { company: '100% Remote', role: 'Dev' });
+    await createApplication(ownerToken, { company: 'Acme', role: 'Dev' });
+
+    expect(companies(await list(ownerToken, { q: '%' }))).toEqual(['100% Remote']);
+    expect(companies(await list(ownerToken, { q: '_' }))).toEqual([]);
+    expect(companies(await list(ownerToken, { q: '\\' }))).toEqual([]);
+  });
+
+  it.each([
+    ['limit', '0'],
+    ['limit', '101'],
+    ['limit', 'abc'],
+    ['status', 'HIRED'],
+    ['cursor', 'not-a-cursor'],
+    ['cursor', Buffer.from(JSON.stringify({ appliedAt: 'x', id: 'y' })).toString('base64url')],
+  ])('returns 400 for %s=%s', async (field, value) => {
+    const res = await list(ownerToken, { [field]: value });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.details).toEqual([
+      { field: `query.${field}`, message: expect.any(String) },
+    ]);
+  });
+
+  it('returns 401 without a token', async () => {
+    const res = await request(app).get(BASE);
+
+    expect(res.status).toBe(401);
+  });
+
+  it("never returns another user's applications, even when they match the search", async () => {
+    await createApplication(otherToken, { company: 'Acme', role: 'Dev', status: 'OA' });
+
+    const res = await list(ownerToken, { q: 'acme', status: 'OA' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.applications).toEqual([]);
+  });
+});

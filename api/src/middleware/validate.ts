@@ -5,6 +5,7 @@ import { ValidationError } from '../errors';
 interface RequestSchemas {
   body?: ZodType;
   params?: ZodType;
+  query?: ZodType;
 }
 
 interface FieldError {
@@ -15,8 +16,11 @@ interface FieldError {
 // Replaces req.body and req.params with the parsed values, so controllers only
 // see checked and normalised data, with unknown fields removed. Every part is
 // checked before failing, so the client sees all its mistakes at once.
+//
+// The parsed query goes in res.locals.query instead: Express 5 makes req.query
+// a getter that re-parses the URL, so assigning to it doesn't stick.
 export function validate(schemas: RequestSchemas) {
-  return (req: Request, _res: Response, next: NextFunction): void => {
+  return (req: Request, res: Response, next: NextFunction): void => {
     const errors: FieldError[] = [];
 
     if (schemas.params) {
@@ -26,6 +30,15 @@ export function validate(schemas: RequestSchemas) {
         req.params = result.data as Request['params'];
       } else {
         errors.push(...toFieldErrors(result.error.issues, 'params'));
+      }
+    }
+
+    if (schemas.query) {
+      const result = schemas.query.safeParse(req.query);
+      if (result.success) {
+        res.locals.query = result.data;
+      } else {
+        errors.push(...toFieldErrors(result.error.issues, 'query'));
       }
     }
 

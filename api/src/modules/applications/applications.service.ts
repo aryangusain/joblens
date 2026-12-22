@@ -1,7 +1,12 @@
 import { NotFoundError } from '../../errors';
-import type { ApplicationStatus } from '../../generated/prisma/client';
+import type { ApplicationStatus, Prisma } from '../../generated/prisma/client';
 import { prisma } from '../../lib/prisma';
-import type { CreateApplicationInput, UpdateApplicationInput } from './applications.schemas';
+import { type ApplicationCursor, encodeCursor } from './applications.cursor';
+import type {
+  CreateApplicationInput,
+  ListApplicationsQuery,
+  UpdateApplicationInput,
+} from './applications.schemas';
 
 // Selected explicitly so internal columns like userId stay out of responses.
 const publicApplicationFields = {
@@ -48,6 +53,12 @@ export interface ApplicationWithHistory extends PublicApplication {
   statusEvents: PublicStatusEvent[];
 }
 
+export interface ApplicationPage {
+  applications: PublicApplication[];
+  // Null on the last page.
+  nextCursor: string | null;
+}
+
 // The first history row records the starting status, so the history always
 // explains how the application reached its current status.
 export async function createApplication(
@@ -64,6 +75,66 @@ export async function createApplication(
     });
     return application;
   });
+}
+
+// Newest first, paginated with a cursor (keyset pagination) rather than an
+// offset: each page continues from the last row seen, so rows added or deleted
+// meanwhile don't cause duplicates or gaps, and later pages aren't slower.
+export async function listApplications(
+  userId: string,
+  query: ListApplicationsQuery,
+): Promise<ApplicationPage> {
+  const filters: Prisma.ApplicationWhereInput[] = [{ userId }];
+  if (query.status) {
+    filters.push({ status: query.status });
+  }
+  if (query.q) {
+    // ILIKE '%q%' can't use a btree index, so Postgres scans this user's rows.
+    // Fine for a few hundred per user; a pg_trgm index is the fix if that grows.
+    const term = escapeLikeWildcards(query.q);
+    filters.push({
+      OR: [
+        { company: { contains: term, mode: 'insensitive' } },
+        { role: { contains: term, mode: 'insensitive' } },
+      ],
+    });
+  }
+  if (query.cursor) {
+    filters.push(afterCursor(query.cursor));
+  }
+
+  // One extra row tells us whether there is another page, without a COUNT.
+  const rows = await prisma.application.findMany({
+    where: { AND: filters },
+    // id breaks ties, so rows with the same appliedAt still have a fixed order.
+    orderBy: [{ appliedAt: 'desc' }, { id: 'desc' }],
+    take: query.limit + 1,
+    select: publicApplicationFields,
+  });
+
+  const hasMore = rows.length > query.limit;
+  const applications = hasMore ? rows.slice(0, query.limit) : rows;
+  const last = applications.at(-1);
+  return {
+    applications,
+    nextCursor: hasMore && last ? encodeCursor({ appliedAt: last.appliedAt, id: last.id }) : null,
+  };
+}
+
+// Prisma passes `contains` to ILIKE without escaping, so a search for "%" would
+// match everything. Backslash is Postgres's default LIKE escape character.
+function escapeLikeWildcards(text: string): string {
+  return text.replace(/[\\%_]/g, (character) => `\\${character}`);
+}
+
+// Rows that come after the cursor in (appliedAt DESC, id DESC) order.
+function afterCursor(cursor: ApplicationCursor): Prisma.ApplicationWhereInput {
+  return {
+    OR: [
+      { appliedAt: { lt: cursor.appliedAt } },
+      { appliedAt: cursor.appliedAt, id: { lt: cursor.id } },
+    ],
+  };
 }
 
 export async function getApplication(

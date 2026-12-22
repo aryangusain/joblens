@@ -10,3 +10,5 @@ process.env.JWT_SECRET = 'test-secret-that-is-at-least-32-characters';
 // Never used for real: tests mock lib/email.ts.
 process.env.RESEND_API_KEY = 're_test_not_a_real_key';
 process.env.EMAIL_FROM = 'JobLens <test@example.com>';
+// Never used for real: tests mock ai/llmClient.ts.
+process.env.GEMINI_API_KEY = 'test-not-a-real-key';

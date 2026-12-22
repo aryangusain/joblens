@@ -1,6 +1,7 @@
 import { createApp } from './app';
 import { env } from './config/env';
 import { logger } from './config/logger';
+import { closeAnalysisQueue } from './jobs/analysisQueue';
 import { prisma } from './lib/prisma';
 import { redis } from './lib/redis';
 
@@ -28,6 +29,7 @@ function shutdown(signal: NodeJS.Signals): void {
   // Postgres and Redis close last because those requests may still need them.
   server.close(async () => {
     await prisma.$disconnect();
+    await closeAnalysisQueue();
     await redis.quit();
     logger.info('server closed');
     process.exit(0);

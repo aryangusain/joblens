@@ -2,6 +2,7 @@ import { createApp } from './app';
 import { env } from './config/env';
 import { logger } from './config/logger';
 import { prisma } from './lib/prisma';
+import { redis } from './lib/redis';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -24,9 +25,10 @@ function shutdown(signal: NodeJS.Signals): void {
   }, SHUTDOWN_TIMEOUT_MS).unref();
 
   // Stops accepting connections; the callback runs once in-flight requests finish.
-  // The database closes last because those requests may still need it.
+  // Postgres and Redis close last because those requests may still need them.
   server.close(async () => {
     await prisma.$disconnect();
+    await redis.quit();
     logger.info('server closed');
     process.exit(0);
   });

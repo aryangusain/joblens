@@ -35,3 +35,9 @@ export class ConflictError extends AppError {
     super(409, 'CONFLICT', message);
   }
 }
+
+export class TooManyRequestsError extends AppError {
+  constructor() {
+    super(429, 'RATE_LIMITED', 'Too many requests, please try again later');
+  }
+}

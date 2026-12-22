@@ -1,8 +1,10 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
+import { redis } from '../src/lib/redis';
 import { signAccessToken } from '../src/modules/auth/auth.tokens';
 import { resetDatabase } from './resetDatabase';
+import { resetRateLimits } from './resetRateLimits';
 
 const app = createApp();
 const BASE = '/api/v1/applications';
@@ -35,10 +37,14 @@ function countEvents(applicationId: string) {
 
 beforeEach(async () => {
   await resetDatabase();
+  await resetRateLimits();
   ownerToken = await createUserToken('owner@example.com');
   otherToken = await createUserToken('other@example.com');
 });
-afterAll(() => prisma.$disconnect());
+afterAll(async () => {
+  await prisma.$disconnect();
+  await redis.quit();
+});
 
 describe('POST /applications', () => {
   it('creates the application with defaults and returns its location', async () => {

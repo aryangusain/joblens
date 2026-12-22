@@ -4,4 +4,6 @@ process.env.NODE_ENV = 'test';
 process.env.LOG_LEVEL = 'silent';
 process.env.WEB_ORIGIN = 'http://localhost:5173';
 process.env.DATABASE_URL = TEST_DATABASE_URL;
+// Database 1, so FLUSHDB in tests never touches development data in database 0.
+process.env.REDIS_URL = 'redis://localhost:6379/1';
 process.env.JWT_SECRET = 'test-secret-that-is-at-least-32-characters';

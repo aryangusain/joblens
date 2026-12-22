@@ -2,8 +2,10 @@ import bcrypt from 'bcrypt';
 import request, { type Response } from 'supertest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
+import { redis } from '../src/lib/redis';
 import { hashRefreshToken, signAccessToken } from '../src/modules/auth/auth.tokens';
 import { resetDatabase } from './resetDatabase';
+import { resetRateLimits } from './resetRateLimits';
 
 const app = createApp();
 const credentials = { email: 'ada@example.com', password: 'correct-horse' };
@@ -29,8 +31,14 @@ function refreshCookie(res: Response): string {
   return setCookieHeader(res).split(';')[0] ?? '';
 }
 
-beforeEach(resetDatabase);
-afterAll(() => prisma.$disconnect());
+beforeEach(async () => {
+  await resetDatabase();
+  await resetRateLimits();
+});
+afterAll(async () => {
+  await prisma.$disconnect();
+  await redis.quit();
+});
 
 describe('POST /auth/signup', () => {
   it('creates the user and logs them in', async () => {
@@ -149,6 +157,8 @@ describe('POST /auth/refresh', () => {
     const stolen = await post('signup').send(credentials);
     const otherDevice = await post('login').send(credentials);
     const rotated = await refreshWith(refreshCookie(stolen));
+    // This test needs more than the 5 auth requests a minute one IP is allowed.
+    await resetRateLimits();
 
     const reuse = await refreshWith(refreshCookie(stolen));
 

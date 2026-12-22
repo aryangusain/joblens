@@ -46,3 +46,30 @@ describe('refresh_tokens', () => {
     expect(remaining.map((token) => token.tokenHash)).toEqual(['kept-hash']);
   });
 });
+
+describe('applications and status_events', () => {
+  function createApplicationWithEvent(userId: string, company: string) {
+    return prisma.application.create({
+      data: {
+        userId,
+        company,
+        role: 'Engineer',
+        statusEvents: { create: { toStatus: 'APPLIED' } },
+      },
+    });
+  }
+
+  it("deletes a user's applications and their history with the user, and nobody else's", async () => {
+    const deleted = await createUser('deleted@example.com');
+    const kept = await createUser('kept@example.com');
+    await createApplicationWithEvent(deleted.id, 'Deleted Co');
+    const keptApplication = await createApplicationWithEvent(kept.id, 'Kept Co');
+
+    await prisma.user.delete({ where: { id: deleted.id } });
+
+    const applications = await prisma.application.findMany();
+    expect(applications.map((application) => application.company)).toEqual(['Kept Co']);
+    const events = await prisma.statusEvent.findMany();
+    expect(events.map((event) => event.applicationId)).toEqual([keptApplication.id]);
+  });
+});

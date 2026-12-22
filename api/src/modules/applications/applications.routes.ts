@@ -1,0 +1,35 @@
+import { Router } from 'express';
+import { requireAuth } from '../../middleware/requireAuth';
+import { validate } from '../../middleware/validate';
+import * as applicationsController from './applications.controller';
+import {
+  applicationIdParamsSchema,
+  createApplicationSchema,
+  updateApplicationSchema,
+} from './applications.schemas';
+
+export const applicationsRouter = Router();
+
+// Every route here works on the caller's own data.
+applicationsRouter.use(requireAuth);
+
+applicationsRouter.post(
+  '/',
+  validate({ body: createApplicationSchema }),
+  applicationsController.create,
+);
+applicationsRouter.get(
+  '/:id',
+  validate({ params: applicationIdParamsSchema }),
+  applicationsController.getById,
+);
+applicationsRouter.patch(
+  '/:id',
+  validate({ params: applicationIdParamsSchema, body: updateApplicationSchema }),
+  applicationsController.update,
+);
+applicationsRouter.delete(
+  '/:id',
+  validate({ params: applicationIdParamsSchema }),
+  applicationsController.remove,
+);

@@ -6,6 +6,8 @@ import { requestId } from '../src/middleware/requestId';
 import { validate } from '../src/middleware/validate';
 
 const schema = z.object({ name: z.string().trim(), address: z.object({ city: z.string() }) });
+const paramsSchema = z.object({ id: z.uuid() });
+const validId = '6f1c2b8e-3d4a-4f5b-9c6d-7e8f9a0b1c2d';
 
 // A tiny app that echoes the body its handler receives.
 const app = express();
@@ -13,6 +15,9 @@ app.use(requestId);
 app.use(express.json());
 app.post('/', validate({ body: schema }), (req, res) => {
   res.json(req.body);
+});
+app.post('/items/:id', validate({ params: paramsSchema, body: schema }), (req, res) => {
+  res.json({ params: req.params, body: req.body });
 });
 app.use(errorHandler);
 
@@ -45,5 +50,31 @@ describe('validate', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+});
+
+describe('validate with params', () => {
+  const body = { name: 'Ada', address: { city: 'London' } };
+
+  it('passes on the parsed params and body', async () => {
+    const res = await request(app).post(`/items/${validId}`).send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ params: { id: validId }, body });
+  });
+
+  it('returns 400 for invalid params, prefixed with "params."', async () => {
+    const res = await request(app).post('/items/not-a-uuid').send(body);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.details).toEqual([{ field: 'params.id', message: expect.any(String) }]);
+  });
+
+  it('reports params and body errors together', async () => {
+    const res = await request(app).post('/items/not-a-uuid').send({});
+
+    expect(res.status).toBe(400);
+    const fields = res.body.error.details.map((detail: { field: string }) => detail.field);
+    expect(fields).toEqual(['params.id', 'name', 'address']);
   });
 });

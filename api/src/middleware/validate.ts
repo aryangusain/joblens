@@ -3,24 +3,57 @@ import type { ZodType } from 'zod';
 import { ValidationError } from '../errors';
 
 interface RequestSchemas {
-  body: ZodType;
+  body?: ZodType;
+  params?: ZodType;
 }
 
-// Replaces req.body with the parsed value, so controllers only see checked and
-// normalised data, with unknown fields removed.
+interface FieldError {
+  field: string;
+  message: string;
+}
+
+// Replaces req.body and req.params with the parsed values, so controllers only
+// see checked and normalised data, with unknown fields removed. Every part is
+// checked before failing, so the client sees all its mistakes at once.
 export function validate(schemas: RequestSchemas) {
   return (req: Request, _res: Response, next: NextFunction): void => {
-    const result = schemas.body.safeParse(req.body);
-    if (!result.success) {
-      const details = result.error.issues.map((issue) => ({
-        // Empty when the body as a whole is wrong, for example missing.
-        field: issue.path.join('.'),
-        message: issue.message,
-      }));
-      throw new ValidationError(details);
+    const errors: FieldError[] = [];
+
+    if (schemas.params) {
+      const result = schemas.params.safeParse(req.params);
+      if (result.success) {
+        // Route params are always strings, so the parsed value still fits.
+        req.params = result.data as Request['params'];
+      } else {
+        errors.push(...toFieldErrors(result.error.issues, 'params'));
+      }
     }
 
-    req.body = result.data;
+    if (schemas.body) {
+      const result = schemas.body.safeParse(req.body);
+      if (result.success) {
+        req.body = result.data;
+      } else {
+        errors.push(...toFieldErrors(result.error.issues));
+      }
+    }
+
+    if (errors.length > 0) {
+      throw new ValidationError(errors);
+    }
     next();
   };
+}
+
+// Body fields keep their bare names, as before; other parts are prefixed
+// (e.g. "params.id") so the client can tell where the problem is.
+function toFieldErrors(
+  issues: { path: PropertyKey[]; message: string }[],
+  prefix?: string,
+): FieldError[] {
+  return issues.map((issue) => ({
+    // Empty when the body as a whole is wrong, for example missing.
+    field: [prefix, ...issue.path.map(String)].filter(Boolean).join('.'),
+    message: issue.message,
+  }));
 }

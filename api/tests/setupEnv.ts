@@ -7,3 +7,6 @@ process.env.DATABASE_URL = TEST_DATABASE_URL;
 // Database 1, so FLUSHDB in tests never touches development data in database 0.
 process.env.REDIS_URL = 'redis://localhost:6379/1';
 process.env.JWT_SECRET = 'test-secret-that-is-at-least-32-characters';
+// Never used for real: tests mock lib/email.ts.
+process.env.RESEND_API_KEY = 're_test_not_a_real_key';
+process.env.EMAIL_FROM = 'JobLens <test@example.com>';

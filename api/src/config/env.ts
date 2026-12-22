@@ -18,6 +18,10 @@ const envSchema = z.object({
   // Browsers send an origin with no trailing slash or path, and CORS compares
   // exact strings, so normalise whatever was configured.
   WEB_ORIGIN: z.url({ protocol: /^https?$/ }).transform((url) => new URL(url).origin),
+  RESEND_API_KEY: z.string().min(1),
+  // Plain text rather than z.email(), so a display name works:
+  // "JobLens <reminders@example.com>". Resend rejects anything invalid.
+  EMAIL_FROM: z.string().trim().min(1),
 });
 
 export type Env = z.infer<typeof envSchema>;

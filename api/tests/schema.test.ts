@@ -73,3 +73,21 @@ describe('applications and status_events', () => {
     expect(events.map((event) => event.applicationId)).toEqual([keptApplication.id]);
   });
 });
+
+describe('reminders', () => {
+  it("deletes a user's reminders with the user, and nobody else's", async () => {
+    const deleted = await createUser('deleted@example.com');
+    const kept = await createUser('kept@example.com');
+    const withReminder = (userId: string, company: string) =>
+      prisma.application.create({
+        data: { userId, company, role: 'Engineer', reminders: { create: { remindAt: new Date() } } },
+      });
+    await withReminder(deleted.id, 'Deleted Co');
+    const keptApplication = await withReminder(kept.id, 'Kept Co');
+
+    await prisma.user.delete({ where: { id: deleted.id } });
+
+    const reminders = await prisma.reminder.findMany();
+    expect(reminders.map((reminder) => reminder.applicationId)).toEqual([keptApplication.id]);
+  });
+});

@@ -11,6 +11,8 @@ import { authRouter } from './modules/auth/auth.routes';
 // Builds the app without listening, so tests can use it without opening a fixed port.
 export function createApp(): Express {
   const app = express();
+  // Lets req.ip use X-Forwarded-For, but only from the configured number of proxies.
+  app.set('trust proxy', env.TRUST_PROXY);
 
   // First, so every later middleware can use req.log.
   app.use(requestId);

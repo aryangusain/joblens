@@ -1,7 +1,11 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
+import { redis } from '../src/lib/redis';
 
 const app = createApp();
+
+// Importing the app opens the Redis connection, which would keep Jest running.
+afterAll(() => redis.quit());
 
 describe('GET /api/v1/health', () => {
   it('returns ok with a request id', async () => {

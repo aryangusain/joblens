@@ -2,15 +2,17 @@ import { parseEnv } from '../src/config/env';
 
 const WEB_ORIGIN = 'http://localhost:5173';
 const DATABASE_URL = 'postgresql://user:pass@localhost:5432/db';
+const REDIS_URL = 'redis://localhost:6379/0';
 const JWT_SECRET = 'x'.repeat(32);
-const required = { WEB_ORIGIN, DATABASE_URL, JWT_SECRET };
+const required = { WEB_ORIGIN, DATABASE_URL, REDIS_URL, JWT_SECRET };
 
 describe('parseEnv', () => {
-  it('parses valid config and converts PORT to a number', () => {
+  it('parses valid config and converts numbers', () => {
     const env = parseEnv({
       NODE_ENV: 'production',
       PORT: '8080',
       LOG_LEVEL: 'warn',
+      TRUST_PROXY: '1',
       ...required,
     });
 
@@ -18,6 +20,7 @@ describe('parseEnv', () => {
       NODE_ENV: 'production',
       PORT: 8080,
       LOG_LEVEL: 'warn',
+      TRUST_PROXY: 1,
       ...required,
     });
   });
@@ -27,8 +30,14 @@ describe('parseEnv', () => {
       NODE_ENV: 'development',
       PORT: 3000,
       LOG_LEVEL: 'info',
+      TRUST_PROXY: 0,
       ...required,
     });
+  });
+
+  it('accepts a TLS Redis URL', () => {
+    const tlsUrl = 'rediss://user:pass@redis.example.com:6380';
+    expect(parseEnv({ ...required, REDIS_URL: tlsUrl }).REDIS_URL).toBe(tlsUrl);
   });
 
   it('removes a trailing slash from WEB_ORIGIN', () => {
@@ -43,6 +52,10 @@ describe('parseEnv', () => {
     ['WEB_ORIGIN', { ...required, WEB_ORIGIN: undefined }],
     ['DATABASE_URL', { ...required, DATABASE_URL: undefined }],
     ['DATABASE_URL', { ...required, DATABASE_URL: 'mysql://localhost/db' }],
+    ['REDIS_URL', { ...required, REDIS_URL: undefined }],
+    ['REDIS_URL', { ...required, REDIS_URL: 'http://localhost:6379' }],
+    ['TRUST_PROXY', { ...required, TRUST_PROXY: '-1' }],
+    ['TRUST_PROXY', { ...required, TRUST_PROXY: 'yes' }],
     ['JWT_SECRET', { ...required, JWT_SECRET: undefined }],
     ['JWT_SECRET', { ...required, JWT_SECRET: 'too-short' }],
   ])('names %s when it is invalid: %j', (name, source) => {

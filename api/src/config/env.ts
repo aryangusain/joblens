@@ -7,6 +7,12 @@ const envSchema = z.object({
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  // rediss:// is Redis over TLS, which hosted Redis providers usually require.
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  // How many proxies sit in front of the API. Express needs it to read the real
+  // client IP from X-Forwarded-For. Trusting a proxy that isn't there would let
+  // clients fake their IP and dodge the per-IP rate limit, so it defaults to 0.
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   // Signs access tokens. HS256 needs a key of at least 32 bytes.
   JWT_SECRET: z.string().min(32),
   // Browsers send an origin with no trailing slash or path, and CORS compares

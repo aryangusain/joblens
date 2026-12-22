@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { userRateLimit } from '../../middleware/rateLimit';
 import { requireAuth } from '../../middleware/requireAuth';
 import { validate } from '../../middleware/validate';
 import * as applicationsController from './applications.controller';
@@ -13,6 +14,8 @@ export const applicationsRouter = Router();
 
 // Every route here works on the caller's own data.
 applicationsRouter.use(requireAuth);
+// After requireAuth, because the limit is per user.
+applicationsRouter.use(userRateLimit);
 
 applicationsRouter.post(
   '/',

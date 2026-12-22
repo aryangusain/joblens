@@ -7,6 +7,7 @@ import { validate } from '../src/middleware/validate';
 
 const schema = z.object({ name: z.string().trim(), address: z.object({ city: z.string() }) });
 const paramsSchema = z.object({ id: z.uuid() });
+const querySchema = z.object({ limit: z.coerce.number().int().max(100).default(20) });
 const validId = '6f1c2b8e-3d4a-4f5b-9c6d-7e8f9a0b1c2d';
 
 // A tiny app that echoes the body its handler receives.
@@ -18,6 +19,9 @@ app.post('/', validate({ body: schema }), (req, res) => {
 });
 app.post('/items/:id', validate({ params: paramsSchema, body: schema }), (req, res) => {
   res.json({ params: req.params, body: req.body });
+});
+app.get('/search', validate({ query: querySchema }), (_req, res) => {
+  res.json(res.locals.query);
 });
 app.use(errorHandler);
 
@@ -76,5 +80,27 @@ describe('validate with params', () => {
     expect(res.status).toBe(400);
     const fields = res.body.error.details.map((detail: { field: string }) => detail.field);
     expect(fields).toEqual(['params.id', 'name', 'address']);
+  });
+});
+
+describe('validate with query', () => {
+  it('puts the parsed query, with defaults, in res.locals.query', async () => {
+    const res = await request(app).get('/search?extra=1');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ limit: 20 });
+  });
+
+  it('coerces values, since query strings are always text', async () => {
+    const res = await request(app).get('/search?limit=5');
+
+    expect(res.body).toEqual({ limit: 5 });
+  });
+
+  it('returns 400 for an invalid query, prefixed with "query."', async () => {
+    const res = await request(app).get('/search?limit=500');
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.details).toEqual([{ field: 'query.limit', message: expect.any(String) }]);
   });
 });

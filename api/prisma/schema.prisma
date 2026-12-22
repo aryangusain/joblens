@@ -71,7 +71,10 @@ model Application {
 
   // Serves "my applications with this status, newest first" (step 5).
   @@index([userId, status, appliedAt(sort: Desc)])
-  // Serves search by company (step 5).
+  // Serves the unfiltered list, newest first, in the same order as its cursor.
+  @@index([userId, appliedAt(sort: Desc), id(sort: Desc)])
+  // Listed in CLAUDE.md for lookups by company. It can't speed up the list's
+  // "contains" search (ILIKE '%q%'); that would need a pg_trgm index.
   @@index([userId, company])
   @@map("applications")
 }

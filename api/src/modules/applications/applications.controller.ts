@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import type {
   ApplicationIdParams,
   CreateApplicationInput,
+  ListApplicationsQuery,
   UpdateApplicationInput,
 } from './applications.schemas';
 import * as applicationsService from './applications.service';
@@ -16,6 +17,16 @@ export async function create(req: Request, res: Response): Promise<void> {
     .status(201)
     .location(`/api/v1/applications/${application.id}`)
     .json({ data: { application } });
+}
+
+export async function list(req: Request, res: Response): Promise<void> {
+  // validate() stores the parsed query here; see validate.ts for why.
+  const query = res.locals.query as ListApplicationsQuery;
+  const { applications, nextCursor } = await applicationsService.listApplications(
+    req.userId,
+    query,
+  );
+  res.json({ data: { applications }, meta: { nextCursor } });
 }
 
 export async function getById(req: Request, res: Response): Promise<void> {

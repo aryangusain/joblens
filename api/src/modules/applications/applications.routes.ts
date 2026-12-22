@@ -5,6 +5,7 @@ import * as applicationsController from './applications.controller';
 import {
   applicationIdParamsSchema,
   createApplicationSchema,
+  listApplicationsQuerySchema,
   updateApplicationSchema,
 } from './applications.schemas';
 
@@ -17,6 +18,11 @@ applicationsRouter.post(
   '/',
   validate({ body: createApplicationSchema }),
   applicationsController.create,
+);
+applicationsRouter.get(
+  '/',
+  validate({ query: listApplicationsQuerySchema }),
+  applicationsController.list,
 );
 applicationsRouter.get(
   '/:id',

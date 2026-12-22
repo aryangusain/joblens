@@ -17,11 +17,14 @@ model User {
   id           String   @id @default(uuid()) @db.Uuid
   email        String   @unique
   passwordHash String   @map("password_hash")
+  // Pasted text (no file uploads in scope), reused by every analysis.
+  resumeText   String?  @map("resume_text")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  refreshTokens RefreshToken[]
-  applications  Application[]
+  refreshTokens    RefreshToken[]
+  applications     Application[]
+  analysisRequests AnalysisRequest[]
 
   @@map("users")
 }
@@ -72,6 +75,7 @@ model Application {
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   statusEvents StatusEvent[]
   reminders    Reminder[]
+  analysis     JdAnalysis?
 
   // Serves "my applications with this status, newest first" (step 5).
   @@index([userId, status, appliedAt(sort: Desc)])
@@ -121,4 +125,50 @@ model Reminder {
   // Serves listing one application's reminders in order.
   @@index([applicationId, remindAt])
   @@map("reminders")
+}
+
+enum AnalysisStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+// One analysis per application: running it again replaces this row. No userId:
+// ownership is checked through the parent application, as for reminders.
+model JdAnalysis {
+  id             String         @id @default(uuid()) @db.Uuid
+  applicationId  String         @unique @map("application_id") @db.Uuid
+  jobDescription String         @map("job_description")
+  // sha256 of the job description and resume. Equal hashes mean equal input,
+  // so a finished result can be reused instead of calling the LLM again.
+  inputHash      String         @map("input_hash")
+  status         AnalysisStatus @default(PENDING)
+  // Set once the LLM output has passed the Zod schema in ai/analysisSchema.ts.
+  result         Json?
+  // Our own code (INVALID_OUTPUT or LLM_ERROR), never text from the LLM.
+  failureReason  String?        @map("failure_reason")
+  requestedAt    DateTime       @default(now()) @map("requested_at") @db.Timestamptz(3)
+  completedAt    DateTime?      @map("completed_at") @db.Timestamptz(3)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  // Serves the cache lookup.
+  @@index([inputHash])
+  @@map("jd_analyses")
+}
+
+// Append-only log of analyses sent to the LLM, used only to enforce the daily
+// limit. jd_analyses can't be counted: a re-run overwrites its row.
+model AnalysisRequest {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Serves "how many requests has this user made since ...".
+  @@index([userId, createdAt])
+  @@map("analysis_requests")
 }

@@ -1,5 +1,7 @@
 import { type Job, Queue, Worker } from 'bullmq';
 import { logger } from './config/logger';
+import { analyseJobDescription, markAnalysisFailed } from './jobs/analyseJobDescription';
+import { ANALYSE_JD_JOB, ANALYSIS_QUEUE, type AnalyseJdJobData } from './jobs/analysisQueue';
 import {
   createRedisConnection,
   REMINDERS_QUEUE,
@@ -18,6 +20,7 @@ const SHUTDOWN_TIMEOUT_MS = 10_000;
 // so the queue can't share it.
 const queueConnection = createRedisConnection();
 const workerConnection = createRedisConnection();
+const analysisWorkerConnection = createRedisConnection();
 
 const queue = new Queue(REMINDERS_QUEUE, { connection: queueConnection });
 
@@ -70,6 +73,40 @@ worker.on('error', (error) => {
   logger.error({ err: error }, 'worker error');
 });
 
+// A separate queue, so slow LLM calls never hold up reminder emails.
+async function processAnalysisJob(job: Job): Promise<void> {
+  if (job.name !== ANALYSE_JD_JOB) {
+    throw new Error(`Unknown job name: ${job.name}`);
+  }
+  const { analysisId } = job.data as AnalyseJdJobData;
+  const outcome = await analyseJobDescription(analysisId);
+  // Only ids: the job description, resume and LLM output stay out of the logs.
+  logger.info({ jobId: job.id, analysisId, outcome }, 'analysis job finished');
+}
+
+const analysisWorker = new Worker(ANALYSIS_QUEUE, processAnalysisJob, {
+  connection: analysisWorkerConnection,
+});
+
+analysisWorker.on('failed', async (job, error) => {
+  logger.error(
+    { err: error, jobId: job?.id, name: job?.name, attemptsMade: job?.attemptsMade },
+    'job failed',
+  );
+  if (!job || job.attemptsMade < (job.opts.attempts ?? 1)) {
+    return;
+  }
+  try {
+    await markAnalysisFailed((job.data as AnalyseJdJobData).analysisId);
+  } catch (markError) {
+    logger.error({ err: markError, jobId: job.id }, 'could not mark analysis as failed');
+  }
+});
+
+analysisWorker.on('error', (error) => {
+  logger.error({ err: error }, 'analysis worker error');
+});
+
 async function start(): Promise<void> {
   // An upsert, so restarting the worker updates the schedule instead of adding
   // a second one.
@@ -82,7 +119,7 @@ async function start(): Promise<void> {
       opts: { removeOnComplete: true, removeOnFail: { count: 100 } },
     },
   );
-  logger.info({ queue: REMINDERS_QUEUE }, 'worker started');
+  logger.info({ queues: [REMINDERS_QUEUE, ANALYSIS_QUEUE] }, 'worker started');
 }
 
 async function shutdown(signal: NodeJS.Signals): Promise<void> {
@@ -95,11 +132,15 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   }, SHUTDOWN_TIMEOUT_MS).unref();
 
   // Waits for jobs in progress to finish, so an email isn't cut off midway.
-  // Anything interrupted anyway is retried later, which sendReminder allows.
-  await worker.close();
+  // Anything interrupted anyway is retried later, which both processors allow.
+  await Promise.all([worker.close(), analysisWorker.close()]);
   await queue.close();
   await prisma.$disconnect();
-  await Promise.all([queueConnection.quit(), workerConnection.quit()]);
+  await Promise.all([
+    queueConnection.quit(),
+    workerConnection.quit(),
+    analysisWorkerConnection.quit(),
+  ]);
   logger.info('worker closed');
   process.exit(0);
 }

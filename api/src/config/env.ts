@@ -22,6 +22,10 @@ const envSchema = z.object({
   // Plain text rather than z.email(), so a display name works:
   // "JobLens <reminders@example.com>". Resend rejects anything invalid.
   EMAIL_FROM: z.string().trim().min(1),
+  // Used only by the worker, through ai/llmClient.ts.
+  GEMINI_API_KEY: z.string().min(1),
+  // A setting rather than code, so moving to a newer model needs no deploy.
+  GEMINI_MODEL: z.string().trim().min(1).default('gemini-3.5-flash-lite'),
 });
 
 export type Env = z.infer<typeof envSchema>;

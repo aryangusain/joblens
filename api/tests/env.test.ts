@@ -6,7 +6,16 @@ const REDIS_URL = 'redis://localhost:6379/0';
 const JWT_SECRET = 'x'.repeat(32);
 const RESEND_API_KEY = 're_123';
 const EMAIL_FROM = 'JobLens <reminders@example.com>';
-const required = { WEB_ORIGIN, DATABASE_URL, REDIS_URL, JWT_SECRET, RESEND_API_KEY, EMAIL_FROM };
+const GEMINI_API_KEY = 'gemini-123';
+const required = {
+  WEB_ORIGIN,
+  DATABASE_URL,
+  REDIS_URL,
+  JWT_SECRET,
+  RESEND_API_KEY,
+  EMAIL_FROM,
+  GEMINI_API_KEY,
+};
 
 describe('parseEnv', () => {
   it('parses valid config and converts numbers', () => {
@@ -15,6 +24,7 @@ describe('parseEnv', () => {
       PORT: '8080',
       LOG_LEVEL: 'warn',
       TRUST_PROXY: '1',
+      GEMINI_MODEL: 'gemini-test-model',
       ...required,
     });
 
@@ -23,6 +33,7 @@ describe('parseEnv', () => {
       PORT: 8080,
       LOG_LEVEL: 'warn',
       TRUST_PROXY: 1,
+      GEMINI_MODEL: 'gemini-test-model',
       ...required,
     });
   });
@@ -33,6 +44,7 @@ describe('parseEnv', () => {
       PORT: 3000,
       LOG_LEVEL: 'info',
       TRUST_PROXY: 0,
+      GEMINI_MODEL: 'gemini-3.5-flash-lite',
       ...required,
     });
   });
@@ -64,6 +76,9 @@ describe('parseEnv', () => {
     ['RESEND_API_KEY', { ...required, RESEND_API_KEY: '' }],
     ['EMAIL_FROM', { ...required, EMAIL_FROM: undefined }],
     ['EMAIL_FROM', { ...required, EMAIL_FROM: '   ' }],
+    ['GEMINI_API_KEY', { ...required, GEMINI_API_KEY: undefined }],
+    ['GEMINI_API_KEY', { ...required, GEMINI_API_KEY: '' }],
+    ['GEMINI_MODEL', { ...required, GEMINI_MODEL: '  ' }],
   ])('names %s when it is invalid: %j', (name, source) => {
     expect(() => parseEnv(source)).toThrow(name);
   });

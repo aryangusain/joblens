@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { userRateLimit } from '../../middleware/rateLimit';
 import { requireAuth } from '../../middleware/requireAuth';
 import { validate } from '../../middleware/validate';
+import { analysisRouter } from '../analysis/analysis.routes';
 import { remindersRouter } from '../reminders/reminders.routes';
 import * as applicationsController from './applications.controller';
 import {
@@ -44,3 +45,4 @@ applicationsRouter.delete(
   applicationsController.remove,
 );
 applicationsRouter.use('/:id/reminders', remindersRouter);
+applicationsRouter.use('/:id/analysis', analysisRouter);

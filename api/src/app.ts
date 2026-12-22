@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { requestId } from './middleware/requestId';
+import { applicationsRouter } from './modules/applications/applications.routes';
 import { authRouter } from './modules/auth/auth.routes';
 
 // Builds the app without listening, so tests can use it without opening a fixed port.
@@ -23,6 +24,7 @@ export function createApp(): Express {
   });
 
   app.use('/api/v1/auth', authRouter);
+  app.use('/api/v1/applications', applicationsRouter);
 
   // Last, so they catch whatever the routes above didn't handle.
   app.use(notFoundHandler);

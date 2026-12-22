@@ -18,6 +18,7 @@ model User {
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   refreshTokens RefreshToken[]
+  applications  Application[]
 
   @@map("users")
 }
@@ -39,4 +40,54 @@ model RefreshToken {
   @@index([userId])
   @@index([familyId])
   @@map("refresh_tokens")
+}
+
+enum ApplicationStatus {
+  WISHLIST
+  APPLIED
+  OA
+  INTERVIEW
+  OFFER
+  REJECTED
+}
+
+model Application {
+  id        String            @id @default(uuid()) @db.Uuid
+  userId    String            @map("user_id") @db.Uuid
+  company   String
+  role      String
+  status    ApplicationStatus @default(APPLIED)
+  // Never null, so step 5 can paginate on (appliedAt, id) without handling NULLs.
+  // For a wishlist item it means "added on".
+  appliedAt DateTime          @default(now()) @map("applied_at") @db.Timestamptz(3)
+  jobUrl    String?           @map("job_url")
+  location  String?
+  notes     String?
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  statusEvents StatusEvent[]
+
+  // Serves "my applications with this status, newest first" (step 5).
+  @@index([userId, status, appliedAt(sort: Desc)])
+  // Serves search by company (step 5).
+  @@index([userId, company])
+  @@map("applications")
+}
+
+// Append-only history, so it has no updatedAt. It has no userId either:
+// ownership is checked through the parent application.
+model StatusEvent {
+  id            String             @id @default(uuid()) @db.Uuid
+  applicationId String             @map("application_id") @db.Uuid
+  // Null for the event written when the application is created.
+  fromStatus    ApplicationStatus? @map("from_status")
+  toStatus      ApplicationStatus  @map("to_status")
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
+  @@map("status_events")
 }

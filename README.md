@@ -1,1 +1,224 @@
 # JobLens
+
+[![CI](https://github.com/aryangusain/joblens/actions/workflows/ci.yml/badge.svg)](https://github.com/aryangusain/joblens/actions/workflows/ci.yml)
+
+JobLens is a full-stack job application tracker. It follows each application from wishlist to offer, emails you when it's time to follow up, and uses AI to compare a job description with your resume.
+
+![The applications list, with search, a status filter and a coloured status for each application](docs/screenshots/applications.jpg)
+
+## Features
+
+- **Status pipeline:** move each application through Wishlist, Applied, OA, Interview, Offer and Rejected, with a dated history of every change.
+- **Search and filters:** search by company or role and filter by status. Filters live in the URL, so a view can be bookmarked.
+- **Follow-up reminders:** pick a date and time, and a background worker sends the email.
+- **AI job analysis:** a match score, matching and missing skills, and suggestions.
+- **Secure sessions:** short-lived access tokens, with refresh tokens that work only once.
+
+| Status history and reminders | AI job analysis |
+| --- | --- |
+| ![Status history above a form for adding reminders](docs/screenshots/reminders.jpg) | ![An analysis with a match score, skills and suggestions](docs/screenshots/analysis.jpg) |
+
+## Architecture
+
+```mermaid
+flowchart TB
+  browser["Browser<br/>React + TanStack Query"]
+  api["API<br/>Node.js + Express"]
+  postgres[("PostgreSQL<br/>all app data")]
+  redis[("Redis<br/>queues, rate limits")]
+  worker["Worker<br/>Node.js + BullMQ"]
+  gemini["Gemini API"]
+  resend["Resend API"]
+  inbox["User's inbox"]
+
+  browser -->|"REST /api/v1<br/>JWT + refresh cookie"| api
+  api -->|"reads and writes"| postgres
+  api -->|"counts requests,<br/>queues analysis jobs"| redis
+  worker <-->|"loads data,<br/>saves results"| postgres
+  redis <-->|"runs jobs, queues<br/>due reminders"| worker
+  worker -->|"analyses job<br/>description"| gemini
+  worker -->|"sends reminder"| resend
+  resend -->|"email"| inbox
+```
+
+The API and the worker are separate processes that share one codebase. The API only does fast work, so a slow LLM call or email never holds up a request, and the worker can restart without taking the API down. PostgreSQL is the source of truth. Redis holds only job queues and rate-limit counters.
+
+Inside the API, a request goes route → controller → service. Controllers handle HTTP, and services hold the business logic and are the only layer that touches the database.
+
+### What happens when you run an analysis
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as API
+  participant P as PostgreSQL
+  participant Q as Redis queue
+  participant W as Worker
+  participant G as Gemini
+
+  B->>A: POST /applications/:id/analysis
+  A->>P: Has this input been analysed before?
+  alt Yes, use the saved result
+    A-->>B: 200 with the result
+  else No
+    A->>P: Save analysis as PENDING
+    A->>Q: Add job (ID only)
+    A-->>B: 202 Accepted
+    par In the background
+      Q->>W: Deliver job
+      W->>P: Load job description and resume
+      W->>G: Ask for structured JSON
+      G-->>W: Answer
+      W->>W: Validate with Zod
+      W->>P: Save as COMPLETED or FAILED
+    and Every 2 s while PENDING
+      B->>A: GET /applications/:id/analysis
+      A->>P: Read the analysis
+      A-->>B: Status, and the result when ready
+    end
+  end
+```
+
+Reminders work in a similar way. Every minute the worker looks for reminders that are due and queues one email job for each, so one failed email doesn't affect the others.
+
+## Tech stack
+
+| Area | Tools |
+| --- | --- |
+| Frontend | React, TypeScript, Vite, TanStack Query, React Router, React Hook Form, Tailwind CSS, shadcn/ui |
+| API | Node.js, Express, TypeScript, Zod, Pino |
+| Data | PostgreSQL, Prisma, Redis |
+| Background jobs | BullMQ, Resend (email), Gemini (AI) |
+| Testing and CI | Jest, Supertest, Vitest, Testing Library, GitHub Actions |
+
+## Design decisions
+
+- **Slow work goes through a queue.** The API saves the request, queues a job and answers `202`. Jobs are tried up to three times with increasing delays, and carry only IDs, so the worker always reads current data.
+- **Refresh tokens rotate, and reuse is treated as theft.** Each token works once and is stored only as a hash. Using an old one revokes that login on the server. The frontend therefore allows only one refresh at a time, even across browser tabs.
+- **Reminders use a scan every minute, not delayed jobs.** PostgreSQL stays the single record of what is due, so deleting a reminder needs no change in Redis, and losing Redis loses no reminders. The cost is that an email can be about a minute late. Jobs can run more than once, so each send first checks whether the reminder is done, and passes Resend an idempotency key.
+- **LLM output is untrusted.** It's checked against a Zod schema and asked for once more if it doesn't fit; after that the analysis is marked as failed. Repeated inputs reuse the saved result, and each user can run 10 new analyses in 24 hours.
+- **The list uses cursor pagination, not offsets.** Adding or deleting an application while you scroll doesn't repeat or skip rows, and later pages are as fast as the first.
+- **Another user's data returns `404`, not `403`.** A `403` would confirm that the record exists.
+
+## Run it locally
+
+You need [Node.js](https://nodejs.org) 24 or newer and [Docker](https://www.docker.com).
+
+**1. Get the code and start PostgreSQL and Redis**
+
+```bash
+git clone https://github.com/aryangusain/joblens.git
+cd joblens
+docker compose up -d
+```
+
+**2. Set up the API**
+
+```bash
+cd api
+npm ci
+cp .env.example .env
+```
+
+Fill in the three empty values in `api/.env`:
+
+| Variable | Where to get it |
+| --- | --- |
+| `JWT_SECRET` | Run `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` |
+| `RESEND_API_KEY` | [resend.com](https://resend.com) (free tier) |
+| `GEMINI_API_KEY` | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) (free tier) |
+
+The API won't start if any of them is empty. To look around without reminder emails or AI analysis, put any text in the last two. With the default sender, Resend only delivers to the email address of your own Resend account.
+
+Then create the database tables:
+
+```bash
+npx prisma migrate deploy
+```
+
+**3. Start the app**
+
+Run each of these in its own terminal, from the `joblens` folder:
+
+```bash
+cd api && npm run dev          # API on http://localhost:3000
+```
+
+```bash
+cd api && npm run worker:dev   # sends reminders and runs analyses
+```
+
+```bash
+cd web && npm ci && npm run dev   # frontend on http://localhost:5173
+```
+
+Open <http://localhost:5173> and sign up. If you see "Couldn't restore your session", the API isn't running.
+
+## Tests
+
+```bash
+cd api && npm test   # needs PostgreSQL and Redis running
+cd web && npm test
+```
+
+The API tests run against real PostgreSQL and Redis, in a separate test database, with email and the LLM mocked. They cover each endpoint's normal use, invalid input, missing login and access to another user's data. CI runs the type-check, linter and tests for both apps on every pull request.
+
+## API overview
+
+All paths start with `/api/v1`. Everything except health, signup, login, refresh and logout needs an access token.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /health` | Check that the API is up |
+| `POST /auth/signup`, `/auth/login` | Start a session |
+| `POST /auth/refresh`, `/auth/logout` | Renew or end a session, using the refresh cookie |
+| `GET /auth/me` | The signed-in user |
+| `GET /applications` | List, with `status`, `q`, `limit` and `cursor` |
+| `POST /applications` | Create |
+| `GET`, `PATCH`, `DELETE /applications/:id` | Read with status history, update, delete |
+| `GET`, `POST /applications/:id/reminders` | List or add reminders |
+| `DELETE /applications/:id/reminders/:reminderId` | Delete a reminder |
+| `GET`, `POST /applications/:id/analysis` | Read or run the AI analysis |
+| `GET`, `PUT /resume` | Read or replace the resume text |
+
+## Project structure
+
+```
+joblens/
+├─ api/
+│  ├─ prisma/          schema and migrations
+│  ├─ src/
+│  │  ├─ modules/      auth, applications, reminders, analysis
+│  │  ├─ jobs/         queues and the functions that process jobs
+│  │  ├─ ai/           LLM client, prompts, output schema
+│  │  ├─ middleware/   auth, validation, rate limits, errors
+│  │  ├─ server.ts     starts the API
+│  │  └─ worker.ts     starts the background worker
+│  └─ tests/
+├─ web/
+│  └─ src/
+│     ├─ features/     one folder per feature: pages, components, hooks
+│     ├─ components/   shared UI
+│     └─ lib/          API client, schemas, helpers
+└─ docker-compose.yml  local PostgreSQL and Redis
+```
+
+## Future improvements
+
+**Product features**
+
+- Sign in with Google
+- Kanban board with drag and drop
+- Resume upload as a PDF, instead of pasted text
+- Gmail sync to spot replies from companies
+- Statistics page with response rates and time spent in each stage
+
+**Accounts and testing**
+
+- Email verification and password reset
+- Account deletion
+- Automated end-to-end tests in a real browser
+
+## License
+
+[MIT](LICENSE)

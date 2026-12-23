@@ -9,3 +9,14 @@ afterEach(cleanup);
 Object.defineProperty(navigator, 'locks', {
   value: { request: (_name: string, action: () => Promise<unknown>) => action() },
 });
+
+// jsdom has no layout, so nothing ever scrolls into view. Tests that need it to
+// use vi.stubGlobal, and vi.unstubAllGlobals then brings this one back.
+Object.defineProperty(globalThis, 'IntersectionObserver', {
+  writable: true,
+  configurable: true,
+  value: class {
+    observe() {}
+    disconnect() {}
+  },
+});

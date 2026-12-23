@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
+import { ApplicationsPage } from '@/features/applications/ApplicationsPage';
 import { GuestRoute } from '@/features/auth/GuestRoute';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
@@ -20,7 +21,9 @@ export function App() {
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
-          <Route path="applications" element={<PlaceholderPage title="Applications" />} />
+          <Route path="applications" element={<ApplicationsPage />} />
+          <Route path="applications/new" element={<PlaceholderPage title="Add application" />} />
+          <Route path="applications/:id" element={<PlaceholderPage title="Application" />} />
           <Route path="settings" element={<PlaceholderPage title="Settings" />} />
         </Route>
       </Route>

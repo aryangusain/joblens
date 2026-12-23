@@ -1,15 +1,8 @@
 import { Plus } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { Message } from '@/components/Message';
 import { Button } from '@/components/ui/button';
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApplicationRow } from './ApplicationRow';
 import { LoadMoreButton } from './LoadMoreButton';
@@ -112,26 +105,6 @@ function AddApplicationButton() {
         Add application
       </Link>
     </Button>
-  );
-}
-
-interface MessageProps {
-  title: string;
-  description: string;
-  children: ReactNode;
-}
-
-function Message({ title, description, children }: MessageProps) {
-  return (
-    <Empty className="border border-solid bg-card py-12">
-      <EmptyHeader>
-        <EmptyTitle className="text-lg">
-          <h2>{title}</h2>
-        </EmptyTitle>
-        <EmptyDescription>{description}</EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>{children}</EmptyContent>
-    </Empty>
   );
 }
 

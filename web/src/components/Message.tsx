@@ -10,16 +10,23 @@ import {
 interface MessageProps {
   title: string;
   description: string;
+  /** Use h3 inside a Section, whose own title is an h2. */
+  headingLevel?: 'h2' | 'h3';
   children: ReactNode;
 }
 
 // Fills the place of content that is empty, missing or failed to load.
-export function Message({ title, description, children }: MessageProps) {
+export function Message({
+  title,
+  description,
+  headingLevel: Heading = 'h2',
+  children,
+}: MessageProps) {
   return (
     <Empty className="border border-solid bg-card py-12">
       <EmptyHeader>
         <EmptyTitle className="text-lg">
-          <h2>{title}</h2>
+          <Heading>{title}</Heading>
         </EmptyTitle>
         <EmptyDescription>{description}</EmptyDescription>
       </EmptyHeader>

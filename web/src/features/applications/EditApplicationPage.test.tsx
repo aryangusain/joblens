@@ -1,13 +1,13 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { application, jsonResponse, mockApi, renderApp, session } from '@/testUtils';
+import { application, detailPageHandlers, jsonResponse, mockApi, renderApp } from '@/testUtils';
 
 afterEach(() => vi.unstubAllGlobals());
 
 function openForm() {
   let saved = { ...application({ location: 'Pune' }), statusEvents: [] };
   const api = mockApi({
-    '/auth/refresh': () => jsonResponse(200, { data: session }),
+    ...detailPageHandlers,
     '/applications/app-1': (init) => {
       if (init.method === 'PATCH') {
         saved = { ...saved, ...JSON.parse(init.body as string) };

@@ -68,3 +68,48 @@ export const applicationFormSchema = z.object({
 });
 
 export type ApplicationFormValues = z.infer<typeof applicationFormSchema>;
+
+// For the resume and the job description, which share a limit in the API.
+const MAX_LONG_TEXT_CHARACTERS = 20_000;
+
+function longText(label: string, emptyMessage: string) {
+  return z
+    .string()
+    .trim()
+    .min(1, { error: emptyMessage })
+    .max(MAX_LONG_TEXT_CHARACTERS, {
+      error: `${label} must be at most ${MAX_LONG_TEXT_CHARACTERS.toLocaleString()} characters`,
+    });
+}
+
+export const resumeFormSchema = z.object({
+  resumeText: longText('Resume', 'Paste your resume'),
+});
+
+export type ResumeFormValues = z.infer<typeof resumeFormSchema>;
+
+export const analysisFormSchema = z.object({
+  jobDescription: longText('Job description', 'Paste the job description'),
+});
+
+export type AnalysisFormValues = z.infer<typeof analysisFormSchema>;
+
+const MAX_REMINDER_NOTE_CHARACTERS = 500;
+
+export const reminderFormSchema = z.object({
+  // "YYYY-MM-DDTHH:mm" from a datetime-local input, which Date reads as local time.
+  remindAt: z
+    .string()
+    .min(1, { error: 'Choose a date and time' })
+    .refine((value) => new Date(value).getTime() > Date.now(), {
+      error: 'Choose a time in the future',
+    }),
+  note: z
+    .string()
+    .trim()
+    .max(MAX_REMINDER_NOTE_CHARACTERS, {
+      error: `Note must be at most ${MAX_REMINDER_NOTE_CHARACTERS} characters`,
+    }),
+});
+
+export type ReminderFormValues = z.infer<typeof reminderFormSchema>;

@@ -2,11 +2,11 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   application,
+  detailPageHandlers,
   errorResponse,
   jsonResponse,
   mockApi,
   renderApp,
-  session,
 } from '@/testUtils';
 import type { StatusEvent } from './useApplications';
 
@@ -29,7 +29,7 @@ const details = () =>
 
 function openPage(handler: (init: RequestInit) => Response) {
   const api = mockApi({
-    '/auth/refresh': () => jsonResponse(200, { data: session }),
+    ...detailPageHandlers,
     '/applications': () =>
       jsonResponse(200, { data: { applications: [] }, meta: { nextCursor: null } }),
     '/applications/app-1': handler,

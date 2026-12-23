@@ -77,6 +77,18 @@ export async function apiRequest<T>(
   return send<T>(path, options, getAccessToken());
 }
 
+// For things that may not exist yet, where a 404 is an answer and not a failure.
+export async function nullIfNotFound<T>(request: Promise<T>): Promise<T | null> {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      return null;
+    }
+    throw error;
+  }
+}
+
 let refreshInProgress: Promise<Session> | null = null;
 
 // Each refresh token works once, and reusing one signs the user out. So requests

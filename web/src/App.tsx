@@ -9,8 +9,8 @@ import { LoginPage } from '@/features/auth/LoginPage';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { SignupPage } from '@/features/auth/SignupPage';
 import { LandingPage } from '@/features/landing/LandingPage';
+import { SettingsPage } from '@/features/resume/SettingsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
-import { PlaceholderPage } from '@/pages/PlaceholderPage';
 
 // The router itself is in main.tsx, so tests can use an in-memory one.
 export function App() {
@@ -28,7 +28,7 @@ export function App() {
           <Route path="applications/new" element={<NewApplicationPage />} />
           <Route path="applications/:id" element={<ApplicationDetailPage />} />
           <Route path="applications/:id/edit" element={<EditApplicationPage />} />
-          <Route path="settings" element={<PlaceholderPage title="Settings" />} />
+          <Route path="settings" element={<SettingsPage />} />
         </Route>
       </Route>
 

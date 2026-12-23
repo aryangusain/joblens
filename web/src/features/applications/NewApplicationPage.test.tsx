@@ -1,15 +1,13 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { application, jsonResponse, mockApi, renderApp, session } from '@/testUtils';
+import { application, detailPageHandlers, jsonResponse, mockApi, renderApp } from '@/testUtils';
 
 afterEach(() => vi.unstubAllGlobals());
 
 function openForm(create: () => Response) {
   const api = mockApi({
-    '/auth/refresh': () => jsonResponse(200, { data: session }),
+    ...detailPageHandlers,
     '/applications': create,
-    '/applications/app-1': () =>
-      jsonResponse(200, { data: { application: { ...application(), statusEvents: [] } } }),
   });
   renderApp('/applications/new');
   return api;

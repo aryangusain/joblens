@@ -2,8 +2,11 @@ import { ArrowLeft, ExternalLink, Pencil } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { Section } from '@/components/Section';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { AnalysisPanel } from '@/features/analysis/AnalysisPanel';
+import { RemindersPanel } from '@/features/reminders/RemindersPanel';
 import { formatDate } from '@/lib/formatDate';
 import { ApplicationQueryState } from './ApplicationQueryState';
 import { DeleteApplicationButton } from './DeleteApplicationButton';
@@ -96,16 +99,15 @@ function ApplicationDetails({ application }: { application: ApplicationWithHisto
       <Section title="Status history">
         <StatusHistory events={application.statusEvents} />
       </Section>
-    </>
-  );
-}
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {children}
-    </section>
+      <Section title="Reminders">
+        <RemindersPanel applicationId={id} />
+      </Section>
+
+      <Section title="Job description analysis">
+        <AnalysisPanel applicationId={id} />
+      </Section>
+    </>
   );
 }
 

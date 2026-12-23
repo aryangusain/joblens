@@ -6,6 +6,7 @@ const signedIn = {
   '/auth/refresh': () => jsonResponse(200, { data: session }),
   '/applications': () =>
     jsonResponse(200, { data: { applications: [] }, meta: { nextCursor: null } }),
+  '/resume': () => errorResponse(404, 'NOT_FOUND'),
 };
 const signedOut = { '/auth/refresh': () => errorResponse(401, 'UNAUTHORIZED') };
 
@@ -30,7 +31,11 @@ describe('signed out', () => {
   });
 
   it('asks for login on a protected page, then returns to it', async () => {
-    mockApi({ ...signedOut, '/auth/login': () => jsonResponse(200, { data: session }) });
+    mockApi({
+      ...signedIn,
+      ...signedOut,
+      '/auth/login': () => jsonResponse(200, { data: session }),
+    });
     renderApp('/settings');
 
     await submitLogin();

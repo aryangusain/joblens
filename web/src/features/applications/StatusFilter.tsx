@@ -35,7 +35,7 @@ export function StatusFilter({ value, onChange }: StatusFilterProps) {
       </SelectTrigger>
       <SelectContent position="popper">
         <SelectGroup>
-          <SelectItem value={ALL}>All statuses</SelectItem>
+          <SelectItem value={ALL}>All</SelectItem>
           {applicationStatuses.map((status) => (
             <SelectItem key={status} value={status}>
               {statusLabels[status]}

@@ -1,10 +1,12 @@
 import { useNavigate } from 'react-router';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { usePageTitle } from '@/lib/usePageTitle';
 import { ApplicationForm } from './ApplicationForm';
 import { emptyFormValues, toCreateBody } from './applicationBody';
 import { useCreateApplication } from './useApplications';
 
 export function NewApplicationPage() {
+  usePageTitle('Add application');
   const navigate = useNavigate();
   const createApplication = useCreateApplication();
 

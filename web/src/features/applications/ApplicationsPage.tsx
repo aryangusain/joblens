@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Message } from '@/components/Message';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { usePageTitle } from '@/lib/usePageTitle';
 import { ApplicationRow } from './ApplicationRow';
 import { LoadMoreButton } from './LoadMoreButton';
 import { SearchInput } from './SearchInput';
@@ -14,6 +15,7 @@ import { useApplications, type ApplicationFilters } from './useApplications';
 const SKELETON_ROWS = 5;
 
 export function ApplicationsPage() {
+  usePageTitle('Applications');
   const { filters, setStatus, setSearch, clearFilters } = useApplicationFilters();
 
   return (
@@ -36,6 +38,34 @@ interface ApplicationListProps {
 function ApplicationList({ filters, onClearFilters }: ApplicationListProps) {
   const query = useApplications(filters);
 
+  return (
+    <>
+      {/* Tells screen readers what a search found. Always on the page, because
+          only changes to an existing status element are read out reliably. */}
+      <p role="status" className="sr-only">
+        {resultSummary(query)}
+      </p>
+      <ListContent query={query} filters={filters} onClearFilters={onClearFilters} />
+    </>
+  );
+}
+
+type ApplicationsQuery = ReturnType<typeof useApplications>;
+
+function resultSummary({ data, isPlaceholderData }: ApplicationsQuery): string {
+  // Placeholder rows belong to the previous search.
+  if (!data || isPlaceholderData) {
+    return '';
+  }
+  const count = data.pages.reduce((total, page) => total + page.applications.length, 0);
+  return count === 1 ? '1 application shown' : `${count} applications shown`;
+}
+
+interface ListContentProps extends ApplicationListProps {
+  query: ApplicationsQuery;
+}
+
+function ListContent({ query, filters, onClearFilters }: ListContentProps) {
   if (query.isPending) {
     return <ListSkeleton />;
   }

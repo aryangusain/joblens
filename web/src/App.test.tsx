@@ -84,7 +84,7 @@ describe('signed in', () => {
     expect(screen.getByRole('heading', { name: 'Applications' })).toBeInTheDocument();
   });
 
-  it('changes page from the navbar and marks the open page as current', async () => {
+  it('changes page from the navbar, and says so with the link, title and focus', async () => {
     mockApi(signedIn);
     renderApp('/applications');
 
@@ -93,6 +93,8 @@ describe('signed in', () => {
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Applications' })).not.toHaveAttribute('aria-current');
+    expect(document.title).toBe('Settings · JobLens');
+    expect(screen.getByRole('main')).toHaveFocus();
   });
 
   it('closes the mobile menu after following a link', async () => {

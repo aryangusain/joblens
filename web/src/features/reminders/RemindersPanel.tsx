@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { QueryState } from '@/components/QueryState';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ReminderForm } from './ReminderForm';
@@ -6,9 +7,16 @@ import { useReminders } from './useReminders';
 
 export function RemindersPanel({ applicationId }: { applicationId: string }) {
   const query = useReminders(applicationId);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   return (
-    <>
+    <div
+      ref={panelRef}
+      role="group"
+      aria-label="Reminders"
+      tabIndex={-1}
+      className="flex flex-col gap-3 outline-none"
+    >
       <ReminderForm applicationId={applicationId} />
       <QueryState
         query={query}
@@ -23,12 +31,17 @@ export function RemindersPanel({ applicationId }: { applicationId: string }) {
           ) : (
             <ul aria-label="Reminders" className="divide-y rounded-lg border bg-card">
               {reminders.map((reminder) => (
-                <ReminderRow key={reminder.id} applicationId={applicationId} reminder={reminder} />
+                <ReminderRow
+                  key={reminder.id}
+                  applicationId={applicationId}
+                  reminder={reminder}
+                  panelRef={panelRef}
+                />
               ))}
             </ul>
           )
         }
       </QueryState>
-    </>
+    </div>
   );
 }

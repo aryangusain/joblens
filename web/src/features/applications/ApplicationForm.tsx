@@ -16,6 +16,8 @@ interface ApplicationFormProps {
   defaultValues: ApplicationFormValues;
   submitLabel: string;
   cancelTo: string;
+  /** Router state for the page that Cancel opens. */
+  cancelState?: unknown;
   /** Only for a new application; later changes are made on its detail page. */
   showStatus?: boolean;
   /** Saves and moves on. If it throws, the form shows the error. */
@@ -26,6 +28,7 @@ export function ApplicationForm({
   defaultValues,
   submitLabel,
   cancelTo,
+  cancelState,
   showStatus = false,
   onSubmit,
 }: ApplicationFormProps) {
@@ -89,7 +92,7 @@ export function ApplicationForm({
         <div className="flex flex-col gap-3 sm:flex-row-reverse sm:justify-start">
           <SubmitButton pending={isSubmitting}>{submitLabel}</SubmitButton>
           <Button asChild variant="outline" className="h-10">
-            <Link to={cancelTo} replace>
+            <Link to={cancelTo} state={cancelState} replace>
               Cancel
             </Link>
           </Button>

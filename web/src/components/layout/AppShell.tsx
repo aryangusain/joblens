@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { Outlet, useLocation, useNavigationType } from 'react-router';
 import { AccountControls } from '@/features/auth/AccountControls';
 import { Navbar } from './Navbar';
@@ -10,7 +10,9 @@ const appLinks = [
 
 // Wraps every page of the app itself; the matched page renders in <Outlet>.
 export function AppShell() {
+  const mainRef = useRef<HTMLElement>(null);
   useScrollToTop();
+  useFocusOnNavigation(mainRef);
 
   return (
     <>
@@ -23,7 +25,12 @@ export function AppShell() {
         }
         menuFooter={<AccountControls />}
       />
-      <main id="main" tabIndex={-1} className="mx-auto max-w-5xl py-6 outline-none">
+      <main
+        ref={mainRef}
+        id="main"
+        tabIndex={-1}
+        className="mx-auto max-w-5xl py-6 outline-none"
+      >
         <Outlet />
       </main>
     </>
@@ -41,4 +48,20 @@ function useScrollToTop() {
       window.scrollTo(0, 0);
     }
   }, [pathname, navigationType]);
+}
+
+// The link that was followed is gone, and focus would be lost with it. This starts
+// the keyboard and screen readers at the new page's content instead. Only the path
+// counts: filters change the query, and must not take focus from the search box.
+function useFocusOnNavigation(mainRef: RefObject<HTMLElement | null>) {
+  const { pathname } = useLocation();
+  const focusedPath = useRef(pathname);
+
+  useEffect(() => {
+    if (focusedPath.current !== pathname) {
+      focusedPath.current = pathname;
+      // useScrollToTop and the browser decide the scroll position.
+      mainRef.current?.focus({ preventScroll: true });
+    }
+  }, [pathname, mainRef]);
 }

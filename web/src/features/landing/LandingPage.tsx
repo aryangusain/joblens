@@ -14,6 +14,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import type { ApplicationStatus } from '@/features/applications/applicationStatus';
 import { StatusBadge } from '@/features/applications/StatusBadge';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 const features = [
   {
@@ -25,7 +26,7 @@ const features = [
   {
     icon: BellRing,
     title: 'Follow-up reminders',
-    description: 'Pick a date and get an email when it is time to follow up.',
+    description: 'Pick a date and time, and get an email when it is time to follow up.',
   },
   {
     icon: Sparkles,
@@ -41,6 +42,8 @@ const exampleHistory: { status: ApplicationStatus; date: string }[] = [
 ];
 
 export function LandingPage() {
+  usePageTitle('Job application tracker');
+
   return (
     <>
       <Navbar

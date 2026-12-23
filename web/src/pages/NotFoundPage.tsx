@@ -1,7 +1,10 @@
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 export function NotFoundPage() {
+  usePageTitle('Page not found');
+
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-4 text-center">
       <p className="font-semibold text-primary">404</p>

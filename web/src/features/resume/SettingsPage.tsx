@@ -2,10 +2,12 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { QueryState } from '@/components/QueryState';
 import { Section } from '@/components/Section';
 import { Skeleton } from '@/components/ui/skeleton';
+import { usePageTitle } from '@/lib/usePageTitle';
 import { ResumeForm } from './ResumeForm';
 import { useResume } from './useResume';
 
 export function SettingsPage() {
+  usePageTitle('Settings');
   const query = useResume();
 
   return (

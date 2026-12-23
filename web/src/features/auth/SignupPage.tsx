@@ -6,10 +6,12 @@ import { FieldGroup } from '@/components/ui/field';
 import { ApiError } from '@/lib/apiClient';
 import { applyApiError } from '@/lib/formErrors';
 import { MIN_PASSWORD_CHARACTERS, signupSchema, type Credentials } from '@/lib/schemas';
+import { usePageTitle } from '@/lib/usePageTitle';
 import { AuthLayout } from './AuthLayout';
 import { useAuth } from './useAuth';
 
 export function SignupPage() {
+  usePageTitle('Sign up');
   const { signup } = useAuth();
   const form = useForm<Credentials>({
     resolver: zodResolver(signupSchema),

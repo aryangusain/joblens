@@ -94,7 +94,7 @@ describe('the list', () => {
     expect(scheduled).toHaveTextContent('Email the recruiter');
   });
 
-  it('asks before deleting', async () => {
+  it('asks before deleting, then moves focus to the panel', async () => {
     const api = openPage([reminder()]);
 
     fireEvent.click(await screen.findByRole('button', { name: /^Delete reminder/ }));
@@ -105,5 +105,6 @@ describe('the list', () => {
     expect(await screen.findByText('No reminders yet.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     expect(api.callsTo(`${path}/rem-1`)).toHaveLength(1);
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Reminders' })).toHaveFocus());
   });
 });

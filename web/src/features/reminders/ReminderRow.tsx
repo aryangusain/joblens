@@ -1,4 +1,5 @@
 import { Trash2 } from 'lucide-react';
+import type { RefObject } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDeleteDialog } from '@/components/ConfirmDeleteDialog';
 import { Badge } from '@/components/ui/badge';
@@ -9,9 +10,11 @@ import { useDeleteReminder, type Reminder } from './useReminders';
 interface ReminderRowProps {
   applicationId: string;
   reminder: Reminder;
+  /** Gets focus once this row is deleted. */
+  panelRef: RefObject<HTMLElement | null>;
 }
 
-export function ReminderRow({ applicationId, reminder }: ReminderRowProps) {
+export function ReminderRow({ applicationId, reminder, panelRef }: ReminderRowProps) {
   const { id, remindAt, note } = reminder;
   const deleteReminder = useDeleteReminder(applicationId);
   const time = formatDateTime(remindAt);
@@ -44,6 +47,7 @@ export function ReminderRow({ applicationId, reminder }: ReminderRowProps) {
         }
         isPending={deleteReminder.isPending}
         onConfirm={confirmDelete}
+        focusAfterDelete={panelRef}
       />
     </li>
   );
@@ -54,7 +58,9 @@ function ReminderBadge({ reminder }: { reminder: Reminder }) {
     return <Badge variant="secondary">Sent</Badge>;
   }
   if (reminder.failedAt) {
-    return <Badge variant="destructive">Failed to send</Badge>;
+    return (
+      <Badge className="bg-status-rejected text-status-rejected-foreground">Failed to send</Badge>
+    );
   }
   return <Badge variant="outline">Scheduled</Badge>;
 }

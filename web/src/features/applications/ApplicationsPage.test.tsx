@@ -86,7 +86,7 @@ describe('filters', () => {
     await screen.findByText('First role');
 
     expect(api.queriesTo('/applications')).toEqual([{}]);
-    expect(screen.getByRole('combobox')).toHaveTextContent('All statuses');
+    expect(screen.getByRole('combobox')).toHaveTextContent('All');
   });
 
   it('searches once typing pauses, not on every key', async () => {
@@ -95,6 +95,7 @@ describe('filters', () => {
 
     vi.useFakeTimers();
     const input = screen.getByRole('searchbox');
+    input.focus();
     fireEvent.change(input, { target: { value: 'a' } });
     await act(() => vi.advanceTimersByTimeAsync(200));
     fireEvent.change(input, { target: { value: 'ac' } });
@@ -103,12 +104,15 @@ describe('filters', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(1));
     expect(api.queriesTo('/applications')).toEqual([{}, { q: 'ac' }]);
+    // Changing the filters isn't a new page, so it must not move focus.
+    expect(input).toHaveFocus();
   });
 
   it('clears the filters, and the search box with them', async () => {
     openPage('/applications?q=zzz', (_init, query) => page(query.has('q') ? [] : [firstRow]));
 
     expect(await screen.findByText('No matching applications')).toBeInTheDocument();
+    expect(screen.getByText('0 applications shown')).toHaveRole('status');
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
 
     expect(await screen.findByText('First role')).toBeInTheDocument();

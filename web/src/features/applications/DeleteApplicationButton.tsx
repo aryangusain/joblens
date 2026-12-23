@@ -1,19 +1,21 @@
 import { Trash2 } from 'lucide-react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { ConfirmDeleteDialog } from '@/components/ConfirmDeleteDialog';
 import { Button } from '@/components/ui/button';
+import { listPath } from './listPath';
 import { useDeleteApplication, type Application } from './useApplications';
 
 export function DeleteApplicationButton({ application }: { application: Application }) {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const deleteApplication = useDeleteApplication(application.id);
 
   async function confirmDelete() {
     await deleteApplication.mutateAsync();
     toast.success('Application deleted');
     // Replaces this page in the history, as there is nothing to go back to.
-    await navigate('/applications', { replace: true });
+    await navigate(listPath(state), { replace: true });
   }
 
   return (

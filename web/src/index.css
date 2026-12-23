@@ -1,0 +1,106 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/plus-jakarta-sans';
+
+/* The app is light only. shadcn's components contain `dark:` classes, which
+   Tailwind would otherwise apply when the user's system is in dark mode. Tying
+   them to a .dark class that nothing sets keeps them off. */
+@custom-variant dark (&:is(.dark *));
+
+/* The design tokens. Components use these through classes such as bg-primary. */
+:root {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #0369a1;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --accent: #f1f5f9;
+  --accent-foreground: #0f172a;
+  --destructive: #dc2626;
+  --border: #e2e8f0;
+  /* Darker than --border: form fields need 3:1 contrast to be visible. */
+  --input: #64748b;
+  --ring: #0369a1;
+  --radius: 0.5rem;
+}
+
+/* Turns the tokens into Tailwind classes. */
+@theme inline {
+  --font-sans: 'Plus Jakarta Sans Variable', sans-serif;
+  --font-heading: var(--font-sans);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* One pair per application status, for badges. */
+  --color-status-wishlist: var(--color-slate-100);
+  --color-status-wishlist-foreground: var(--color-slate-800);
+  --color-status-applied: var(--color-indigo-100);
+  --color-status-applied-foreground: var(--color-indigo-800);
+  --color-status-oa: var(--color-amber-100);
+  --color-status-oa-foreground: var(--color-amber-800);
+  --color-status-interview: var(--color-fuchsia-100);
+  --color-status-interview-foreground: var(--color-fuchsia-800);
+  --color-status-offer: var(--color-green-100);
+  --color-status-offer-foreground: var(--color-green-800);
+  --color-status-rejected: var(--color-red-100);
+  --color-status-rejected-foreground: var(--color-red-800);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  /* Tailwind v4 gives buttons the default arrow cursor. */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -20,3 +20,6 @@ Object.defineProperty(globalThis, 'IntersectionObserver', {
     disconnect() {}
   },
 });
+
+// jsdom only prints an error when this is called.
+window.scrollTo = () => {};

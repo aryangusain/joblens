@@ -1,24 +1,8 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatDate } from '@/lib/formatDate';
-import { errorResponse, jsonResponse, mockApi, renderApp, session } from '@/testUtils';
+import { application, errorResponse, jsonResponse, mockApi, renderApp, session } from '@/testUtils';
 import type { Application } from './useApplications';
-
-function application(overrides: Partial<Application>): Application {
-  return {
-    id: 'app-1',
-    company: 'Acme',
-    role: 'Backend Engineer',
-    status: 'APPLIED',
-    appliedAt: '2026-12-03T10:00:00.000Z',
-    jobUrl: null,
-    location: null,
-    notes: null,
-    createdAt: '2026-12-03T10:00:00.000Z',
-    updatedAt: '2026-12-03T10:00:00.000Z',
-    ...overrides,
-  };
-}
 
 const firstRow = application({ id: 'app-1', role: 'First role' });
 const secondRow = application({ id: 'app-2', role: 'Second role' });

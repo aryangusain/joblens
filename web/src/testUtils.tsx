@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthProvider } from '@/features/auth/AuthProvider';
+import type { Application } from '@/features/applications/useApplications';
 import type { Session } from '@/lib/apiClient';
 import { App } from './App';
 
@@ -11,6 +12,22 @@ export const session: Session = {
   user: { id: 'user-1', email: 'user@example.com', createdAt: '2026-01-01T00:00:00.000Z' },
   accessToken: 'new-token',
 };
+
+export function application(overrides: Partial<Application> = {}): Application {
+  return {
+    id: 'app-1',
+    company: 'Acme',
+    role: 'Backend Engineer',
+    status: 'APPLIED',
+    appliedAt: '2026-12-03T10:00:00.000Z',
+    jobUrl: null,
+    location: null,
+    notes: null,
+    createdAt: '2026-12-03T10:00:00.000Z',
+    updatedAt: '2026-12-03T10:00:00.000Z',
+    ...overrides,
+  };
+}
 
 export function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status });

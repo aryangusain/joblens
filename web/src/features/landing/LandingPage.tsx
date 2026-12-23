@@ -12,6 +12,8 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
+import type { ApplicationStatus } from '@/features/applications/applicationStatus';
+import { StatusBadge } from '@/features/applications/StatusBadge';
 
 const features = [
   {
@@ -32,10 +34,10 @@ const features = [
   },
 ];
 
-const exampleHistory = [
-  { label: 'Interview', date: '14 May', className: 'bg-status-interview text-status-interview-foreground' },
-  { label: 'OA', date: '6 May', className: 'bg-status-oa text-status-oa-foreground' },
-  { label: 'Applied', date: '1 May', className: 'bg-status-applied text-status-applied-foreground' },
+const exampleHistory: { status: ApplicationStatus; date: string }[] = [
+  { status: 'INTERVIEW', date: '14 May' },
+  { status: 'OA', date: '6 May' },
+  { status: 'APPLIED', date: '1 May' },
 ];
 
 export function LandingPage() {
@@ -99,8 +101,8 @@ function ExampleApplication() {
       <CardContent>
         <ul className="flex flex-col gap-3">
           {exampleHistory.map((event) => (
-            <li key={event.label} className="flex items-center justify-between">
-              <Badge className={event.className}>{event.label}</Badge>
+            <li key={event.status} className="flex items-center justify-between">
+              <StatusBadge status={event.status} />
               <span className="text-muted-foreground">{event.date}</span>
             </li>
           ))}

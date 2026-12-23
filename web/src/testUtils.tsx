@@ -20,28 +20,42 @@ export function errorResponse(status: number, code: string, message = code): Res
   return jsonResponse(status, { error: { code, message } });
 }
 
-type Handler = (init: RequestInit) => Response | Promise<Response>;
+type Handler = (init: RequestInit, query: URLSearchParams) => Response | Promise<Response>;
 
-// Replaces fetch with one handler per path (without /api/v1). Any other path
+// Replaces fetch with one handler per path (without /api/v1 or the query). Any other path
 // fails the request, so a test can't miss an unexpected call.
 export function mockApi(handlers: Record<string, Handler>) {
   const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
-    const handler = handlers[url.replace('/api/v1', '')];
+    const [path, query] = splitUrl(url);
+    const handler = handlers[path];
     if (!handler) {
       throw new Error(`Unexpected request to ${url}`);
     }
-    return handler(init);
+    return handler(init, query);
   });
   vi.stubGlobal('fetch', fetchMock);
 
   return {
-    callsTo: (path: string) => fetchMock.mock.calls.filter(([url]) => url === `/api/v1${path}`),
+    callsTo: (path: string) => fetchMock.mock.calls.filter(([url]) => splitUrl(url)[0] === path),
+    /** The query of each request to the path, in order. */
+    queriesTo: (path: string) =>
+      fetchMock.mock.calls
+        .map(([url]) => splitUrl(url))
+        .filter(([requestPath]) => requestPath === path)
+        .map(([, query]) => Object.fromEntries(query)),
   };
 }
 
+function splitUrl(url: string): [path: string, query: URLSearchParams] {
+  const { pathname, searchParams } = new URL(url, 'http://localhost');
+  return [pathname.replace('/api/v1', ''), searchParams];
+}
+
 export function renderApp(path: string) {
+  // No retries, which would make tests of failed requests wait for seconds.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <AuthProvider>
           <App />

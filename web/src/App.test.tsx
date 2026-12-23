@@ -2,7 +2,11 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { errorResponse, jsonResponse, mockApi, renderApp, session } from './testUtils';
 
-const signedIn = { '/auth/refresh': () => jsonResponse(200, { data: session }) };
+const signedIn = {
+  '/auth/refresh': () => jsonResponse(200, { data: session }),
+  '/applications': () =>
+    jsonResponse(200, { data: { applications: [] }, meta: { nextCursor: null } }),
+};
 const signedOut = { '/auth/refresh': () => errorResponse(401, 'UNAUTHORIZED') };
 
 afterEach(() => vi.unstubAllGlobals());
@@ -111,7 +115,7 @@ describe('any visitor', () => {
 
   it('can retry when the session check fails', async () => {
     const responses = [errorResponse(500, 'INTERNAL_ERROR'), jsonResponse(200, { data: session })];
-    mockApi({ '/auth/refresh': () => responses.shift()! });
+    mockApi({ ...signedIn, '/auth/refresh': () => responses.shift()! });
     renderApp('/applications');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));

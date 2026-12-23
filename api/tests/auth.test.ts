@@ -147,7 +147,9 @@ describe('POST /auth/refresh', () => {
     const res = await refreshWith(refreshCookie(signup));
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ data: { accessToken: expect.any(String) } });
+    expect(res.body).toEqual({
+      data: { user: signup.body.data.user, accessToken: expect.any(String) },
+    });
     expect((await getMe(res.body.data.accessToken)).status).toBe(200);
     expect(refreshCookie(res)).not.toBe(refreshCookie(signup));
     expect((await refreshWith(refreshCookie(res))).status).toBe(200);
@@ -157,8 +159,6 @@ describe('POST /auth/refresh', () => {
     const stolen = await post('signup').send(credentials);
     const otherDevice = await post('login').send(credentials);
     const rotated = await refreshWith(refreshCookie(stolen));
-    // This test needs more than the 5 auth requests a minute one IP is allowed.
-    await resetRateLimits();
 
     const reuse = await refreshWith(refreshCookie(stolen));
 

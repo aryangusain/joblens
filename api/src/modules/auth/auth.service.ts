@@ -58,9 +58,10 @@ export async function login({ email, password }: Credentials): Promise<Session> 
 
 // Swaps a refresh token for a new pair. Each token works once, so a second use
 // suggests it was copied, and the whole login it belongs to is revoked.
-export async function refresh(refreshToken: string): Promise<TokenPair> {
+export async function refresh(refreshToken: string): Promise<Session> {
   const current = await prisma.refreshToken.findUnique({
     where: { tokenHash: hashRefreshToken(refreshToken) },
+    include: { user: { select: publicUserFields } },
   });
   if (!current || current.expiresAt <= new Date()) {
     throw invalidRefreshToken();
@@ -90,7 +91,11 @@ export async function refresh(refreshToken: string): Promise<TokenPair> {
     throw invalidRefreshToken();
   }
 
-  return { accessToken: signAccessToken(current.userId), refreshToken: newRefreshToken };
+  return {
+    user: current.user,
+    accessToken: signAccessToken(current.userId),
+    refreshToken: newRefreshToken,
+  };
 }
 
 // Ignores unknown tokens: either way, the caller ends up logged out.

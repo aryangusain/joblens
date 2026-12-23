@@ -40,10 +40,10 @@ export async function refresh(req: Request, res: Response): Promise<void> {
     throw new UnauthorizedError('Invalid or expired refresh token');
   }
 
-  const { accessToken, refreshToken } = await authService.refresh(currentToken);
+  const session = await authService.refresh(currentToken);
 
-  setRefreshCookie(res, refreshToken);
-  res.json({ data: { accessToken } });
+  setRefreshCookie(res, session.refreshToken);
+  res.json({ data: { user: session.user, accessToken: session.accessToken } });
 }
 
 export async function logout(req: Request, res: Response): Promise<void> {

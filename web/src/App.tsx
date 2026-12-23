@@ -1,5 +1,9 @@
 import { Route, Routes } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
+import { GuestRoute } from '@/features/auth/GuestRoute';
+import { LoginPage } from '@/features/auth/LoginPage';
+import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
+import { SignupPage } from '@/features/auth/SignupPage';
 import { LandingPage } from '@/features/landing/LandingPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
@@ -8,13 +12,17 @@ import { PlaceholderPage } from '@/pages/PlaceholderPage';
 export function App() {
   return (
     <Routes>
-      <Route index element={<LandingPage />} />
-      <Route path="login" element={<PlaceholderPage title="Log in" />} />
-      <Route path="signup" element={<PlaceholderPage title="Sign up" />} />
+      <Route element={<GuestRoute />}>
+        <Route index element={<LandingPage />} />
+        <Route path="login" element={<LoginPage />} />
+        <Route path="signup" element={<SignupPage />} />
+      </Route>
 
-      <Route element={<AppShell />}>
-        <Route path="applications" element={<PlaceholderPage title="Applications" />} />
-        <Route path="settings" element={<PlaceholderPage title="Settings" />} />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<AppShell />}>
+          <Route path="applications" element={<PlaceholderPage title="Applications" />} />
+          <Route path="settings" element={<PlaceholderPage title="Settings" />} />
+        </Route>
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />

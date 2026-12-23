@@ -15,6 +15,16 @@ const authLimiter = new RateLimiterRedis({
   rejectIfRedisNotReady: true,
 });
 
+// Higher, because the frontend refreshes on every page load. These routes take a
+// random token rather than a password, so guessing isn't a realistic attack.
+const sessionLimiter = new RateLimiterRedis({
+  storeClient: redis,
+  keyPrefix: 'rl:session',
+  points: 30,
+  duration: WINDOW_SECONDS,
+  rejectIfRedisNotReady: true,
+});
+
 const userLimiter = new RateLimiterRedis({
   storeClient: redis,
   keyPrefix: 'rl:user',
@@ -46,6 +56,7 @@ function rateLimit(limiter: RateLimiterRedis, keyFor: (req: Request) => string):
 
 // req.ip is only undefined if the socket has already closed.
 export const authRateLimit = rateLimit(authLimiter, (req) => req.ip ?? 'unknown');
+export const sessionRateLimit = rateLimit(sessionLimiter, (req) => req.ip ?? 'unknown');
 
 // Must run after requireAuth, which sets req.userId.
 export const userRateLimit = rateLimit(userLimiter, (req) => req.userId);

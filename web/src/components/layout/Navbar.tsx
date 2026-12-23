@@ -13,6 +13,7 @@ import {
   SheetClose,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -27,6 +28,8 @@ interface NavbarProps {
   links?: NavbarLink[];
   /** Buttons on the right, for example "Log in". */
   actions?: ReactNode;
+  /** Shown below the links in the mobile menu. */
+  menuFooter?: ReactNode;
 }
 
 // NavLink sets aria-current="page" on the active link. The underline means
@@ -34,7 +37,7 @@ interface NavbarProps {
 const activeLinkClasses =
   'aria-[current=page]:font-semibold aria-[current=page]:text-primary aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8';
 
-export function Navbar({ links = [], actions }: NavbarProps) {
+export function Navbar({ links = [], actions, menuFooter }: NavbarProps) {
   return (
     <header className="border-b bg-card">
       <a
@@ -51,7 +54,7 @@ export function Navbar({ links = [], actions }: NavbarProps) {
         {links.length > 0 && <DesktopLinks links={links} />}
         <div className="ml-auto flex items-center gap-2">
           {actions}
-          {links.length > 0 && <MobileMenu links={links} />}
+          {links.length > 0 && <MobileMenu links={links} footer={menuFooter} />}
         </div>
       </div>
     </header>
@@ -74,7 +77,14 @@ function DesktopLinks({ links }: { links: NavbarLink[] }) {
   );
 }
 
-function MobileMenu({ links }: { links: NavbarLink[] }) {
+// By default Radix focuses the first button and skips links. That would be
+// "Log out", so pressing Enter twice on the menu button would sign the user out.
+function focusMenuItself(event: Event) {
+  event.preventDefault();
+  (event.currentTarget as HTMLElement).focus();
+}
+
+function MobileMenu({ links, footer }: { links: NavbarLink[]; footer?: ReactNode }) {
   return (
     <Sheet>
       <SheetTrigger asChild>
@@ -82,7 +92,7 @@ function MobileMenu({ links }: { links: NavbarLink[] }) {
           <Menu />
         </Button>
       </SheetTrigger>
-      <SheetContent>
+      <SheetContent onOpenAutoFocus={focusMenuItself}>
         <SheetHeader>
           <SheetTitle>Menu</SheetTitle>
           <SheetDescription className="sr-only">Links to the main pages</SheetDescription>
@@ -100,6 +110,7 @@ function MobileMenu({ links }: { links: NavbarLink[] }) {
             </SheetClose>
           ))}
         </nav>
+        {footer && <SheetFooter>{footer}</SheetFooter>}
       </SheetContent>
     </Sheet>
   );

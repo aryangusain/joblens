@@ -16,6 +16,11 @@ function login(target = app) {
   return request(target).post('/api/v1/auth/login').send(badLogin);
 }
 
+// No cookie, so it is a 401, which still counts against the limit.
+function refresh() {
+  return request(app).post('/api/v1/auth/refresh');
+}
+
 function listApplications(userId: string) {
   return request(app)
     .get('/api/v1/applications')
@@ -69,6 +74,21 @@ describe('auth rate limit', () => {
     const res = await login().set('X-Forwarded-For', randomIp());
 
     expect(res.status).toBe(429);
+  });
+});
+
+describe('session rate limit', () => {
+  it('is separate from the login limit', async () => {
+    await sendSequentially(5, () => login());
+    expect((await login()).status).toBe(429);
+
+    expect((await refresh()).status).toBe(401);
+  });
+
+  it('rejects the 31st request in a minute from one IP', async () => {
+    await sendSequentially(30, refresh);
+
+    expect((await refresh()).status).toBe(429);
   });
 });
 

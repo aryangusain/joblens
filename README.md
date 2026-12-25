@@ -24,6 +24,7 @@ JobLens is a full-stack job application tracker. It follows each application fro
 ```mermaid
 flowchart TB
   browser["Browser<br/>React + TanStack Query"]
+  google["Google<br/>sign-in"]
   api["API<br/>Node.js + Express"]
   postgres[("PostgreSQL<br/>all app data")]
   redis[("Redis<br/>queues, rate limits")]
@@ -33,6 +34,8 @@ flowchart TB
   inbox["User's inbox"]
 
   browser -->|"REST /api/v1<br/>JWT + refresh cookie"| api
+  browser -->|"user picks<br/>an account"| google
+  api -->|"swaps login code<br/>for the user's identity"| google
   api -->|"reads and writes"| postgres
   api -->|"counts requests,<br/>queues analysis jobs"| redis
   worker <-->|"loads data,<br/>saves results"| postgres
@@ -42,9 +45,41 @@ flowchart TB
   resend -->|"email"| inbox
 ```
 
-The API and the worker are separate processes that share one codebase. The API only does fast work, so a slow LLM call or email never holds up a request, and the worker can restart without taking the API down. PostgreSQL is the source of truth. Redis holds only job queues and rate-limit counters.
+The API and the worker are separate processes that share one codebase. LLM calls and emails run in the worker, so a slow one never holds up a request, and the worker can restart without taking the API down. PostgreSQL is the source of truth. Redis holds only job queues and rate-limit counters. Google is involved only when someone signs in; after that, the API checks its own tokens.
 
 Inside the API, a request goes route → controller → service. Controllers handle HTTP, and services hold the business logic and are the only layer that touches the database.
+
+### What happens when you sign in
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as API
+  participant G as Google
+  participant P as PostgreSQL
+
+  B->>A: GET /auth/google
+  A-->>B: Redirect to Google, and set a cookie with state and PKCE verifier
+  B->>G: Choose an account
+  G-->>B: Redirect to the API with a code and state
+  B->>A: GET /auth/google/callback
+  A->>A: Compare state with the cookie
+  alt State doesn't match, or the user cancelled
+    A-->>B: Redirect to /login with an error
+  else State matches
+    A->>G: Exchange code and PKCE verifier
+    G-->>A: ID token
+    A->>A: Verify the token and that the email is verified
+    A->>P: Find or create the user by Google ID
+    A->>P: Save a hash of the refresh token
+    A-->>B: Redirect to the app, and set the refresh cookie
+    B->>A: POST /auth/refresh
+    A->>P: Replace the refresh token
+    A-->>B: Access token and a new refresh cookie
+  end
+```
+
+The last step also runs on every page load, which is how a session survives a reload: the access token is kept only in memory and lasts 15 minutes.
 
 ### What happens when you run an analysis
 
@@ -201,6 +236,7 @@ joblens/
 │  │  ├─ modules/      auth, applications, reminders, analysis
 │  │  ├─ jobs/         queues and the functions that process jobs
 │  │  ├─ ai/           LLM client, prompts, output schema
+│  │  ├─ lib/          database, Redis, email and Google clients
 │  │  ├─ middleware/   auth, validation, rate limits, errors
 │  │  ├─ server.ts     starts the API
 │  │  └─ worker.ts     starts the background worker

@@ -92,3 +92,20 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # Catches a broken production image before it reaches a deploy.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build image
+        run: docker build -t joblens .
+
+      # The build alone doesn't show that the compiled code loads, or that
+      # Prisma's migration engine works in the image.
+      - name: Check the image
+        run: |
+          docker run --rm joblens node -e "require('./dist/generated/prisma/client')"
+          docker run --rm joblens npx prisma version

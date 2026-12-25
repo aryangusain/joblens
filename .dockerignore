@@ -1,0 +1,13 @@
+# Keeps secrets out of the image, and local builds from replacing its own.
+**/.env
+**/.env.*
+**/node_modules
+**/dist
+**/coverage
+api/src/generated
+api/tests
+.git
+.github
+.claude
+docs
+*.md

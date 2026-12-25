@@ -12,47 +12,49 @@ const signedOut = { '/auth/refresh': () => errorResponse(401, 'UNAUTHORIZED') };
 
 afterEach(() => vi.unstubAllGlobals());
 
-async function submitLogin() {
-  fireEvent.change(await screen.findByLabelText('Email'), {
-    target: { value: 'user@example.com' },
-  });
-  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+async function findGoogleLink() {
+  return screen.findByRole('link', { name: 'Continue with Google' });
 }
 
 describe('signed out', () => {
-  it('shows the landing page at / with links to sign up and log in', async () => {
+  it('shows the landing page at / with links to log in', async () => {
     mockApi(signedOut);
     renderApp('/');
 
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/job application/i);
-    expect(screen.getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/signup');
+    expect(screen.getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/login');
     expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
   });
 
-  it('asks for login on a protected page, then returns to it', async () => {
-    mockApi({
-      ...signedIn,
-      ...signedOut,
-      '/auth/login': () => jsonResponse(200, { data: session }),
-    });
-    renderApp('/settings');
+  it('asks for login on a protected page, and has Google return to it', async () => {
+    mockApi(signedOut);
+    renderApp('/applications?status=OA');
 
-    await submitLogin();
-
-    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+    expect(await findGoogleLink()).toHaveAttribute(
+      'href',
+      '/api/v1/auth/google?returnTo=%2Fapplications%3Fstatus%3DOA',
+    );
   });
 
-  it('shows wrong credentials in the form', async () => {
-    mockApi({
-      ...signedOut,
-      '/auth/login': () => errorResponse(401, 'UNAUTHORIZED', 'Invalid credentials'),
-    });
+  it('returns to the applications list when login was opened directly', async () => {
+    mockApi(signedOut);
     renderApp('/login');
 
-    await submitLogin();
+    expect(await findGoogleLink()).toHaveAttribute(
+      'href',
+      '/api/v1/auth/google?returnTo=%2Fapplications',
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid credentials');
+  it.each([
+    ['cancelled', 'Google sign-in was cancelled.'],
+    ['failed', "Couldn't sign you in with Google. Please try again."],
+  ])('explains a login that was %s', async (error, message) => {
+    mockApi(signedOut);
+    renderApp(`/login?error=${error}`);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
   });
 });
 

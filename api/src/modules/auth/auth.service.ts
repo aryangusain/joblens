@@ -1,19 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import bcrypt from 'bcrypt';
-import { ConflictError, UnauthorizedError } from '../../errors';
-import { Prisma } from '../../generated/prisma/client';
+import { UnauthorizedError } from '../../errors';
+import type { GoogleAccount } from '../../lib/googleAuth';
 import { prisma } from '../../lib/prisma';
-import type { Credentials } from './auth.schemas';
 import { generateRefreshToken, hashRefreshToken, signAccessToken } from './auth.tokens';
 
-const BCRYPT_COST = 12;
 export const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
-// Compared against when the email is unknown, so that login takes as long as it
-// does for a real user and timing doesn't reveal which emails exist.
-const DUMMY_PASSWORD_HASH = bcrypt.hashSync('no-user-has-this-password', BCRYPT_COST);
-
-// Selected explicitly so the password hash can't end up in a response.
+// Selected explicitly so the Google id and resume can't end up in a response.
 const publicUserFields = { id: true, email: true, createdAt: true } as const;
 
 interface PublicUser {
@@ -22,38 +15,24 @@ interface PublicUser {
   createdAt: Date;
 }
 
-interface TokenPair {
+interface Session {
+  user: PublicUser;
   accessToken: string;
   refreshToken: string;
 }
 
-interface Session extends TokenPair {
-  user: PublicUser;
-}
-
-export async function signup({ email, password }: Credentials): Promise<Session> {
-  const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
-  const user = await createUser(email, passwordHash);
-  const tokens = await startTokenFamily(user.id);
-  return { user, ...tokens };
-}
-
-export async function login({ email, password }: Credentials): Promise<Session> {
-  const user = await prisma.user.findUnique({ where: { email } });
-
-  const passwordMatches = await bcrypt.compare(
-    password,
-    user?.passwordHash ?? DUMMY_PASSWORD_HASH,
-  );
-  if (!user || !passwordMatches) {
-    throw new UnauthorizedError('Invalid credentials');
-  }
-
-  const tokens = await startTokenFamily(user.id);
-  return {
-    user: { id: user.id, email: user.email, createdAt: user.createdAt },
-    ...tokens,
-  };
+// Signs the user in, creating their account the first time. Returns only a
+// refresh token, because the frontend gets its access token from refresh().
+export async function loginWithGoogle({ googleId, email }: GoogleAccount): Promise<string> {
+  // Matched by Google's id, not the email, which can change. Saving the email
+  // each time keeps reminders going to the current address.
+  const user = await prisma.user.upsert({
+    where: { googleId },
+    create: { googleId, email },
+    update: { email },
+    select: { id: true },
+  });
+  return startTokenFamily(user.id);
 }
 
 // Swaps a refresh token for a new pair. Each token works once, so a second use
@@ -120,32 +99,13 @@ export async function getCurrentUser(userId: string): Promise<PublicUser> {
   return user;
 }
 
-async function createUser(email: string, passwordHash: string): Promise<PublicUser> {
-  try {
-    return await prisma.user.create({
-      data: { email, passwordHash },
-      select: publicUserFields,
-    });
-  } catch (error) {
-    // Relying on the unique constraint avoids the race in "check, then insert".
-    if (isUniqueViolation(error)) {
-      throw new ConflictError('Email is already registered');
-    }
-    throw error;
-  }
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
-}
-
 // Every login starts its own family, so revoking one leaves other devices signed in.
-async function startTokenFamily(userId: string): Promise<TokenPair> {
+async function startTokenFamily(userId: string): Promise<string> {
   const refreshToken = generateRefreshToken();
   await prisma.refreshToken.create({
     data: refreshTokenRow(userId, randomUUID(), refreshToken),
   });
-  return { accessToken: signAccessToken(userId), refreshToken };
+  return refreshToken;
 }
 
 function refreshTokenRow(userId: string, familyId: string, refreshToken: string) {

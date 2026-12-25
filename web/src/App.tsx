@@ -7,7 +7,6 @@ import { NewApplicationPage } from '@/features/applications/NewApplicationPage';
 import { GuestRoute } from '@/features/auth/GuestRoute';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
-import { SignupPage } from '@/features/auth/SignupPage';
 import { LandingPage } from '@/features/landing/LandingPage';
 import { SettingsPage } from '@/features/resume/SettingsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -19,7 +18,6 @@ export function App() {
       <Route element={<GuestRoute />}>
         <Route index element={<LandingPage />} />
         <Route path="login" element={<LoginPage />} />
-        <Route path="signup" element={<SignupPage />} />
       </Route>
 
       <Route element={<ProtectedRoute />}>

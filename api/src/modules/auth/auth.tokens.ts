@@ -39,7 +39,7 @@ export function generateRefreshToken(): string {
 }
 
 // A fast hash is enough because the token is random and can't be guessed, unlike
-// a password. It is also deterministic, so a token can be looked up by its hash.
+// a password. The hash is also deterministic, so a token can be looked up by its hash.
 export function hashRefreshToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }

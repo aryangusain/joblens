@@ -61,8 +61,7 @@ export async function apiRequest<T>(
   try {
     return await send<T>(path, options, token);
   } catch (error) {
-    // On /auth/* a 401 means a wrong password or a dead session, which a
-    // refresh can't fix.
+    // On /auth/* a 401 means the session is over, which a refresh can't fix.
     if (!isUnauthorized(error) || path.startsWith('/auth/')) {
       throw error;
     }

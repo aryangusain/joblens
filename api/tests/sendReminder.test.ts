@@ -9,7 +9,7 @@ const sendEmailMock = jest.mocked(sendEmail);
 
 async function createReminder(fields: { note?: string; sentAt?: Date; failedAt?: Date } = {}) {
   const user = await prisma.user.create({
-    data: { email: 'ada@example.com', passwordHash: 'fake-hash' },
+    data: { email: 'ada@example.com', googleId: 'google-ada' },
   });
   const application = await prisma.application.create({
     data: {

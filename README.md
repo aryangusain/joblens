@@ -12,6 +12,7 @@ JobLens is a full-stack job application tracker. It follows each application fro
 - **Search and filters:** search by company or role and filter by status. Filters live in the URL, so a view can be bookmarked.
 - **Follow-up reminders:** pick a date and time, and a background worker sends the email.
 - **AI job analysis:** a match score, matching and missing skills, and suggestions.
+- **Google sign-in:** no password to remember, and every account has a real email address.
 - **Secure sessions:** short-lived access tokens, with refresh tokens that work only once.
 
 | Status history and reminders | AI job analysis |
@@ -86,7 +87,7 @@ Reminders work in a similar way. Every minute the worker looks for reminders tha
 | Area | Tools |
 | --- | --- |
 | Frontend | React, TypeScript, Vite, TanStack Query, React Router, React Hook Form, Tailwind CSS, shadcn/ui |
-| API | Node.js, Express, TypeScript, Zod, Pino |
+| API | Node.js, Express, TypeScript, Zod, Google OAuth, Pino |
 | Data | PostgreSQL, Prisma, Redis |
 | Background jobs | BullMQ, Resend (email), Gemini (AI) |
 | Testing and CI | Jest, Supertest, Vitest, Testing Library, GitHub Actions |
@@ -94,6 +95,7 @@ Reminders work in a similar way. Every minute the worker looks for reminders tha
 ## Design decisions
 
 - **Slow work goes through a queue.** The API saves the request, queues a job and answers `202`. Jobs are tried up to three times with increasing delays, and carry only IDs, so the worker always reads current data.
+- **Google proves who the user is; the app runs its own sessions.** Sign-in uses the authorization code flow on the server, with `state` to stop forged logins and PKCE to protect the code. The API then issues its own tokens, and none of them ever appear in a URL. Users are matched by Google's permanent account ID, because an email address can change.
 - **Refresh tokens rotate, and reuse is treated as theft.** Each token works once and is stored only as a hash. Using an old one revokes that login on the server. The frontend therefore allows only one refresh at a time, even across browser tabs.
 - **Reminders use a scan every minute, not delayed jobs.** PostgreSQL stays the single record of what is due, so deleting a reminder needs no change in Redis, and losing Redis loses no reminders. The cost is that an email can be about a minute late. Jobs can run more than once, so each send first checks whether the reminder is done, and passes Resend an idempotency key.
 - **LLM output is untrusted.** It's checked against a Zod schema and asked for once more if it doesn't fit; after that the analysis is marked as failed. Repeated inputs reuse the saved result, and each user can run 10 new analyses in 24 hours.
@@ -120,15 +122,22 @@ npm ci
 cp .env.example .env
 ```
 
-Fill in the three empty values in `api/.env`:
+Fill in the five empty values in `api/.env`:
 
 | Variable | Where to get it |
 | --- | --- |
 | `JWT_SECRET` | Run `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | [Google Cloud Console](https://console.cloud.google.com/auth/clients), as described below |
 | `RESEND_API_KEY` | [resend.com](https://resend.com) (free tier) |
 | `GEMINI_API_KEY` | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) (free tier) |
 
-The API won't start if any of them is empty. To look around without reminder emails or AI analysis, put any text in the last two. With the default sender, Resend only delivers to the email address of your own Resend account.
+For Google sign-in, create a project and set up its consent screen with the audience "External", adding your own Google account as a test user. Then create a client of type "Web application" with this authorized redirect URI:
+
+```
+http://localhost:5173/api/v1/auth/google/callback
+```
+
+The API won't start if any value is empty. To look around without reminder emails or AI analysis, put any text in the last two. With the default sender, Resend only delivers to the email address of your own Resend account.
 
 Then create the database tables:
 
@@ -152,7 +161,7 @@ cd api && npm run worker:dev   # sends reminders and runs analyses
 cd web && npm ci && npm run dev   # frontend on http://localhost:5173
 ```
 
-Open <http://localhost:5173> and sign up. If you see "Couldn't restore your session", the API isn't running.
+Open <http://localhost:5173> and continue with Google. If you see "Couldn't restore your session", the API isn't running.
 
 ## Tests
 
@@ -161,16 +170,17 @@ cd api && npm test   # needs PostgreSQL and Redis running
 cd web && npm test
 ```
 
-The API tests run against real PostgreSQL and Redis, in a separate test database, with email and the LLM mocked. They cover each endpoint's normal use, invalid input, missing login and access to another user's data. CI runs the type-check, linter and tests for both apps on every pull request.
+The API tests run against real PostgreSQL and Redis, in a separate test database, with Google, email and the LLM mocked. They cover each endpoint's normal use, invalid input, missing login and access to another user's data. CI runs the type-check, linter and tests for both apps on every pull request.
 
 ## API overview
 
-All paths start with `/api/v1`. Everything except health, signup, login, refresh and logout needs an access token.
+All paths start with `/api/v1`. Everything except health, Google sign-in, refresh and logout needs an access token.
 
 | Method and path | Purpose |
 | --- | --- |
 | `GET /health` | Check that the API is up |
-| `POST /auth/signup`, `/auth/login` | Start a session |
+| `GET /auth/google` | Start signing in; redirects to Google |
+| `GET /auth/google/callback` | Google returns here; starts a session and redirects to the app |
 | `POST /auth/refresh`, `/auth/logout` | Renew or end a session, using the refresh cookie |
 | `GET /auth/me` | The signed-in user |
 | `GET /applications` | List, with `status`, `q`, `limit` and `cursor` |
@@ -207,7 +217,6 @@ joblens/
 
 **Product features**
 
-- Sign in with Google
 - Kanban board with drag and drop
 - Resume upload as a PDF, instead of pasted text
 - Gmail sync to spot replies from companies
@@ -215,7 +224,6 @@ joblens/
 
 **Accounts and testing**
 
-- Email verification and password reset
 - Account deletion
 - Automated end-to-end tests in a real browser
 

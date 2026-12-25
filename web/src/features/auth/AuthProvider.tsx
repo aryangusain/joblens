@@ -12,7 +12,6 @@ import {
   type User,
 } from '@/lib/apiClient';
 import { setAccessToken } from '@/lib/authToken';
-import type { Credentials } from '@/lib/schemas';
 import { AuthContext } from './useAuth';
 
 type AuthState =
@@ -57,28 +56,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setSessionListener(null);
   }, [startSession, endSession, showRestoreError]);
 
-  const auth = useMemo(() => {
-    async function authenticate(path: string, credentials: Credentials) {
-      const { data } = await apiRequest<Session>(path, { method: 'POST', body: credentials });
-      setAccessToken(data.accessToken);
-      startSession(data);
-    }
-
-    return {
-      login: (credentials: Credentials) => authenticate('/auth/login', credentials),
-      signup: (credentials: Credentials) => authenticate('/auth/signup', credentials),
-      // If the request fails the cookie still works, so the user stays signed in
-      // and the caller shows the error.
-      logout: async () => {
-        await withRefreshLock(() => apiRequest<void>('/auth/logout', { method: 'POST' }));
-        setAccessToken(null);
-        endSession();
-      },
-    };
-  }, [startSession, endSession]);
+  // If the request fails the cookie still works, so the user stays signed in and
+  // the caller shows the error.
+  const logout = useCallback(async () => {
+    await withRefreshLock(() => apiRequest<void>('/auth/logout', { method: 'POST' }));
+    setAccessToken(null);
+    endSession();
+  }, [endSession]);
 
   const user = state.status === 'authenticated' ? state.user : null;
-  const value = useMemo(() => ({ ...auth, user }), [auth, user]);
+  const value = useMemo(() => ({ user, logout }), [user, logout]);
 
   if (state.status === 'loading') {
     return (

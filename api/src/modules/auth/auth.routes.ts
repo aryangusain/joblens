@@ -1,16 +1,23 @@
 import { Router } from 'express';
-import { authRateLimit, sessionRateLimit } from '../../middleware/rateLimit';
+import { sessionRateLimit } from '../../middleware/rateLimit';
 import { requireAuth } from '../../middleware/requireAuth';
 import { validate } from '../../middleware/validate';
 import * as authController from './auth.controller';
-import { loginSchema, signupSchema } from './auth.schemas';
+import { googleLoginQuerySchema } from './auth.schemas';
 
 export const authRouter = Router();
 
-// Both limits are per IP, since most of these routes run before the user is known.
-authRouter.post('/signup', authRateLimit, validate({ body: signupSchema }), authController.signup);
-authRouter.post('/login', authRateLimit, validate({ body: loginSchema }), authController.login);
+// Limited per IP, since most of these routes run before the user is known.
+authRouter.use(sessionRateLimit);
+
+// The browser opens these two as pages, so they answer with redirects, not JSON.
+authRouter.get(
+  '/google',
+  validate({ query: googleLoginQuerySchema }),
+  authController.startGoogleLogin,
+);
+authRouter.get('/google/callback', authController.finishGoogleLogin);
 // These two use the refresh cookie, so they work after the access token expires.
-authRouter.post('/refresh', sessionRateLimit, authController.refresh);
-authRouter.post('/logout', sessionRateLimit, authController.logout);
-authRouter.get('/me', sessionRateLimit, requireAuth, authController.me);
+authRouter.post('/refresh', authController.refresh);
+authRouter.post('/logout', authController.logout);
+authRouter.get('/me', requireAuth, authController.me);

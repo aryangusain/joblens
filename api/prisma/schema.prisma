@@ -14,13 +14,15 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
-  email        String   @unique
-  passwordHash String   @map("password_hash")
+  id         String   @id @default(uuid()) @db.Uuid
+  // Google's permanent id for the account ("sub"). Logins match on this and not
+  // on the email, which can change.
+  googleId   String   @unique @map("google_id")
+  email      String   @unique
   // Pasted text (no file uploads in scope), reused by every analysis.
-  resumeText   String?  @map("resume_text")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  resumeText String?  @map("resume_text")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   refreshTokens    RefreshToken[]
   applications     Application[]

@@ -137,10 +137,10 @@ describe('refresh on 401', () => {
     expect(getAccessToken()).toBe('expired-token');
   });
 
-  it('does not refresh when login is a 401', async () => {
-    const api = mockApi({ '/auth/login': () => errorResponse(401, 'UNAUTHORIZED') });
+  it('does not refresh when an auth route is a 401', async () => {
+    const api = mockApi({ '/auth/logout': () => errorResponse(401, 'UNAUTHORIZED') });
 
-    await expect(apiRequest('/auth/login', { method: 'POST' })).rejects.toMatchObject({
+    await expect(apiRequest('/auth/logout', { method: 'POST' })).rejects.toMatchObject({
       status: 401,
     });
     expect(api.callsTo('/auth/refresh')).toHaveLength(0);

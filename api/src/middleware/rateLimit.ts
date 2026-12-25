@@ -5,23 +5,14 @@ import { redis } from '../lib/redis';
 
 const WINDOW_SECONDS = 60;
 
-// Low, because these routes check passwords: this slows down password guessing.
-const authLimiter = new RateLimiterRedis({
-  storeClient: redis,
-  keyPrefix: 'rl:auth',
-  points: 5,
-  duration: WINDOW_SECONDS,
-  // Skip Redis straight away while it's disconnected rather than waiting on it.
-  rejectIfRedisNotReady: true,
-});
-
-// Higher, because the frontend refreshes on every page load. These routes take a
-// random token rather than a password, so guessing isn't a realistic attack.
+// For the auth routes. Room for normal use, because the frontend refreshes on
+// every page load. There is no password to guess, only long random tokens.
 const sessionLimiter = new RateLimiterRedis({
   storeClient: redis,
   keyPrefix: 'rl:session',
   points: 30,
   duration: WINDOW_SECONDS,
+  // Skip Redis straight away while it's disconnected rather than waiting on it.
   rejectIfRedisNotReady: true,
 });
 
@@ -55,7 +46,6 @@ function rateLimit(limiter: RateLimiterRedis, keyFor: (req: Request) => string):
 }
 
 // req.ip is only undefined if the socket has already closed.
-export const authRateLimit = rateLimit(authLimiter, (req) => req.ip ?? 'unknown');
 export const sessionRateLimit = rateLimit(sessionLimiter, (req) => req.ip ?? 'unknown');
 
 // Must run after requireAuth, which sets req.userId.

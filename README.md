@@ -4,6 +4,8 @@
 
 JobLens is a full-stack job application tracker. It follows each application from wishlist to offer, emails you when it's time to follow up, and uses AI to compare a job description with your resume.
 
+**Live app: [joblens.aryanx.dev](https://joblens.aryanx.dev)** (sign in with any Google account)
+
 ![The applications list, with search, a status filter and a coloured status for each application](docs/screenshots/applications.jpg)
 
 ## Features
@@ -126,6 +128,7 @@ Reminders work in a similar way. Every minute the worker looks for reminders tha
 | Data | PostgreSQL, Prisma, Redis |
 | Background jobs | BullMQ, Resend (email), Gemini (AI) |
 | Testing and CI | Jest, Supertest, Vitest, Testing Library, GitHub Actions |
+| Hosting | Docker, Railway |
 
 ## Design decisions
 
@@ -205,7 +208,32 @@ cd api && npm test   # needs PostgreSQL and Redis running
 cd web && npm test
 ```
 
-The API tests run against real PostgreSQL and Redis, in a separate test database, with Google, email and the LLM mocked. They cover each endpoint's normal use, invalid input, missing login and access to another user's data. CI runs the type-check, linter and tests for both apps on every pull request.
+The API tests run against real PostgreSQL and Redis, in a separate test database, with Google, email and the LLM mocked. They cover each endpoint's normal use, invalid input, missing login and access to another user's data. CI runs the type-check, linter and tests for both apps on every pull request, and checks that the production image builds.
+
+## Deployment
+
+The app runs on [Railway](https://railway.com) as four services: the API, the worker, PostgreSQL and Redis. Only the API is public.
+
+- **One Docker image runs both the API and the worker.** The start command picks which: `node dist/server.js` (the default) or `node dist/worker.js`.
+- **Express also serves the built frontend in production.** The app and the API share one address, which the `SameSite=Strict` refresh cookie relies on. The cost is having no CDN.
+- **Migrations run before each release.** The API's pre-deploy command is `npx prisma migrate deploy`. If it fails, the old version keeps running.
+
+To build the image yourself:
+
+```bash
+docker build -t joblens .
+```
+
+It needs the same variables as `api/.env.example`, with these differences in production:
+
+| Variable | Value |
+| --- | --- |
+| `WEB_ORIGIN` | The public address, such as `https://joblens.aryanx.dev`. Add `<WEB_ORIGIN>/api/v1/auth/google/callback` to the Google client as a redirect URI |
+| `TRUST_PROXY` | The number of proxies in front of the API, so that rate limits see the real client IP |
+| `EMAIL_FROM` | An address on a domain verified in Resend; otherwise reminders only reach your own address |
+| `REDIS_URL` | On Railway, add `?family=0` so the Redis client can use its private network |
+
+`NODE_ENV` and `WEB_DIST_DIR` are already set in the image.
 
 ## API overview
 
@@ -246,6 +274,7 @@ joblens/
 │     ├─ features/     one folder per feature: pages, components, hooks
 │     ├─ components/   shared UI
 │     └─ lib/          API client, schemas, helpers
+├─ Dockerfile          production image for the API and worker
 └─ docker-compose.yml  local PostgreSQL and Redis
 ```
 

@@ -8,17 +8,10 @@ import { signAccessToken } from '../src/modules/auth/auth.tokens';
 import { resetRateLimits } from './resetRateLimits';
 
 const app = createApp();
-// No user exists, so each login is a 401. Failed logins must count too, or the
-// limit wouldn't slow down password guessing.
-const badLogin = { email: 'nobody@example.com', password: 'wrong-password' };
-
-function login(target = app) {
-  return request(target).post('/api/v1/auth/login').send(badLogin);
-}
 
 // No cookie, so it is a 401, which still counts against the limit.
-function refresh() {
-  return request(app).post('/api/v1/auth/refresh');
+function refresh(target = app) {
+  return request(target).post('/api/v1/auth/refresh');
 }
 
 function listApplications(userId: string) {
@@ -41,11 +34,11 @@ afterAll(async () => {
   await redis.quit();
 });
 
-describe('auth rate limit', () => {
-  it('rejects the 6th request in a minute from one IP', async () => {
-    await sendSequentially(5, () => login());
+describe('session rate limit', () => {
+  it('rejects the 31st request in a minute from one IP', async () => {
+    await sendSequentially(30, () => refresh());
 
-    const res = await login();
+    const res = await refresh();
 
     expect(res.status).toBe(429);
     expect(res.body).toEqual({
@@ -59,9 +52,9 @@ describe('auth rate limit', () => {
   it('counts each client IP separately behind a trusted proxy', async () => {
     const proxiedApp = createApp();
     proxiedApp.set('trust proxy', 1);
-    const fromIp = (ip: string) => login(proxiedApp).set('X-Forwarded-For', ip);
+    const fromIp = (ip: string) => refresh(proxiedApp).set('X-Forwarded-For', ip);
 
-    await sendSequentially(5, () => fromIp('203.0.113.1'));
+    await sendSequentially(30, () => fromIp('203.0.113.1'));
     expect((await fromIp('203.0.113.1')).status).toBe(429);
 
     expect((await fromIp('203.0.113.2')).status).toBe(401);
@@ -69,26 +62,11 @@ describe('auth rate limit', () => {
 
   it('ignores X-Forwarded-For when no proxy is trusted', async () => {
     // Otherwise a client could send a new fake IP with every request.
-    await sendSequentially(5, () => login().set('X-Forwarded-For', randomIp()));
+    await sendSequentially(30, () => refresh().set('X-Forwarded-For', randomIp()));
 
-    const res = await login().set('X-Forwarded-For', randomIp());
+    const res = await refresh().set('X-Forwarded-For', randomIp());
 
     expect(res.status).toBe(429);
-  });
-});
-
-describe('session rate limit', () => {
-  it('is separate from the login limit', async () => {
-    await sendSequentially(5, () => login());
-    expect((await login()).status).toBe(429);
-
-    expect((await refresh()).status).toBe(401);
-  });
-
-  it('rejects the 31st request in a minute from one IP', async () => {
-    await sendSequentially(30, refresh);
-
-    expect((await refresh()).status).toBe(429);
   });
 });
 
@@ -108,9 +86,9 @@ describe('when Redis fails', () => {
       .spyOn(RateLimiterRedis.prototype, 'consume')
       .mockRejectedValueOnce(new Error('Redis connection lost'));
 
-    const res = await login();
+    const res = await refresh();
 
-    // 401 from the login itself, not 429 or 500 from the limiter.
+    // 401 from the refresh itself, not 429 or 500 from the limiter.
     expect(res.status).toBe(401);
   });
 });

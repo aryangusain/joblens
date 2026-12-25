@@ -20,7 +20,7 @@ beforeEach(async () => {
   await resetDatabase();
   await resetRateLimits();
   const user = await prisma.user.create({
-    data: { email: 'ada@example.com', passwordHash: 'fake-hash' },
+    data: { email: 'ada@example.com', googleId: 'google-ada' },
   });
   userId = user.id;
   token = signAccessToken(user.id);
@@ -83,7 +83,7 @@ describe('GET /resume', () => {
 
   it("never returns another user's resume", async () => {
     await prisma.user.create({
-      data: { email: 'other@example.com', passwordHash: 'fake-hash', resumeText: 'Secret' },
+      data: { email: 'other@example.com', googleId: 'google-other', resumeText: 'Secret' },
     });
 
     const res = await request(app).get(RESUME_PATH).set(auth());

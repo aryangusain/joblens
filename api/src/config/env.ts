@@ -18,6 +18,9 @@ const envSchema = z.object({
   // Browsers send an origin with no trailing slash or path, and CORS compares
   // exact strings, so normalise whatever was configured.
   WEB_ORIGIN: z.url({ protocol: /^https?$/ }).transform((url) => new URL(url).origin),
+  // From the OAuth client in Google Cloud Console.
+  GOOGLE_CLIENT_ID: z.string().trim().min(1),
+  GOOGLE_CLIENT_SECRET: z.string().trim().min(1),
   RESEND_API_KEY: z.string().min(1),
   // Plain text rather than z.email(), so a display name works:
   // "JobLens <reminders@example.com>". Resend rejects anything invalid.

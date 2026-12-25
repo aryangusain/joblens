@@ -17,7 +17,7 @@ let ownerToken: string;
 let otherToken: string;
 
 async function createUserToken(email: string): Promise<string> {
-  const user = await prisma.user.create({ data: { email, passwordHash: 'fake-hash' } });
+  const user = await prisma.user.create({ data: { email, googleId: `google-${email}` } });
   return signAccessToken(user.id);
 }
 

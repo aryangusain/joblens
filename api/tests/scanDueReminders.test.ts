@@ -21,7 +21,7 @@ beforeEach(async () => {
   await resetDatabase();
   queue.addBulk.mockReset();
   const user = await prisma.user.create({
-    data: { email: 'ada@example.com', passwordHash: 'fake-hash' },
+    data: { email: 'ada@example.com', googleId: 'google-ada' },
   });
   const application = await prisma.application.create({
     data: { userId: user.id, company: 'Acme', role: 'Engineer' },

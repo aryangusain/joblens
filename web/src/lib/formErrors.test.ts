@@ -3,7 +3,12 @@ import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from './apiClient';
 import { applyApiError } from './formErrors';
-import type { Credentials } from './schemas';
+
+// Any form shape will do.
+interface Credentials {
+  email: string;
+  password: string;
+}
 
 function fakeForm() {
   // Cast because getValues has overloads that a simple fake doesn't match.

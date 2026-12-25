@@ -6,7 +6,7 @@ import { resetDatabase } from './resetDatabase';
 const UNIQUE_VIOLATION = { code: 'P2002' };
 
 function createUser(email: string) {
-  return prisma.user.create({ data: { email, passwordHash: 'fake-hash' } });
+  return prisma.user.create({ data: { email, googleId: `google-${email}` } });
 }
 
 function createRefreshToken(userId: string, tokenHash: string) {

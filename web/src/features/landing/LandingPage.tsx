@@ -48,14 +48,9 @@ export function LandingPage() {
     <>
       <Navbar
         actions={
-          <>
-            <Button asChild variant="ghost" size="lg">
-              <Link to="/login">Log in</Link>
-            </Button>
-            <Button asChild size="lg">
-              <Link to="/signup">Sign up</Link>
-            </Button>
-          </>
+          <Button asChild variant="outline" size="lg">
+            <Link to="/login">Log in</Link>
+          </Button>
         }
       />
       <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-4 outline-none">
@@ -82,7 +77,7 @@ function Hero() {
           your resume.
         </p>
         <Button asChild className="h-11 px-6 text-base">
-          <Link to="/signup">Get started</Link>
+          <Link to="/login">Get started</Link>
         </Button>
       </div>
       <ExampleApplication />

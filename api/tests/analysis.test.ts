@@ -38,7 +38,7 @@ function auth(token: string) {
 
 async function createUserWithApplication(email: string, resumeText: string | null) {
   const user = await prisma.user.create({
-    data: { email, passwordHash: 'fake-hash', resumeText },
+    data: { email, googleId: `google-${email}`, resumeText },
   });
   const application = await prisma.application.create({
     data: { userId: user.id, company: 'Acme', role: 'Backend Engineer' },

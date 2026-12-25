@@ -24,7 +24,7 @@ async function createAnalysis(
   resumeText: string | null = RESUME,
 ) {
   const user = await prisma.user.create({
-    data: { email: 'ada@example.com', passwordHash: 'fake-hash', resumeText },
+    data: { email: 'ada@example.com', googleId: 'google-ada', resumeText },
   });
   const application = await prisma.application.create({
     data: { userId: user.id, company: 'Acme', role: 'Backend Engineer' },

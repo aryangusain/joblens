@@ -1,12 +1,9 @@
 import { createContext, useContext } from 'react';
 import type { User } from '@/lib/apiClient';
-import type { Credentials } from '@/lib/schemas';
 
 interface AuthContextValue {
   /** null when signed out. */
   user: User | null;
-  login: (credentials: Credentials) => Promise<void>;
-  signup: (credentials: Credentials) => Promise<void>;
   logout: () => Promise<void>;
 }
 

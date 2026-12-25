@@ -8,7 +8,7 @@ export function ProtectedRoute() {
   const location = useLocation();
 
   if (!user) {
-    // GuestRoute reads "from" to come back here after login.
+    // LoginPage reads "from" to come back here after login.
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
   return <Outlet />;

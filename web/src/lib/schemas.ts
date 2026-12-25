@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { applicationStatuses } from '@/features/applications/applicationStatus';
 
+// Zod normally tests whether it may generate faster code with eval. In production
+// our Content-Security-Policy blocks that and logs an error in the console.
+z.config({ jitless: true });
+
 // These mirror the API's schemas (api/src/modules/**/*.schemas.ts) and are kept
 // in sync by hand. The API still checks everything; these give faster feedback.
 

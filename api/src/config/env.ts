@@ -18,6 +18,9 @@ const envSchema = z.object({
   // Browsers send an origin with no trailing slash or path, and CORS compares
   // exact strings, so normalise whatever was configured.
   WEB_ORIGIN: z.url({ protocol: /^https?$/ }).transform((url) => new URL(url).origin),
+  // Absolute path of the built frontend, for the API to serve. Set in the Docker
+  // image; left out locally, where Vite serves the frontend.
+  WEB_DIST_DIR: z.string().min(1).optional(),
   // From the OAuth client in Google Cloud Console.
   GOOGLE_CLIENT_ID: z.string().trim().min(1),
   GOOGLE_CLIENT_SECRET: z.string().trim().min(1),
